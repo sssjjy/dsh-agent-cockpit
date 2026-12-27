@@ -1,5 +1,38 @@
 # 大脑页面 UI 更新 · 0.34.0
 
+## 1.0.89 调整未装语音播报插件时的提示为「待作者上传 TTS 插件」
+
+- **明确引导文案**：贾维斯设置面板与开关提示在未检测到配套 TTS 插件时，改为提示「语音播报功能依赖配套 TTS 插件，待作者上传 TTS 插件后即可安装开启」（同步更新 `README.md`），避免新用户误装不带中枢播报逻辑的第三方 TTS 插件。
+
+## 1.0.88 修复贾维斯一轨冷启动工具数量退化与左右边缘缺格/间隙不均
+
+- **本地缓存 + 冷启动退避重试**：`jarvisToolItems` 改为优先从 `localStorage`（`dsh.my-taskboard.jarvisTools.v1`）秒开上次完整的宿主工具列表，避免刚启动时短暂退化到 8 个兜底工具；同时 `/api/v1/tools` 失败或返回少于 12 个时自动退避重试（2s / 4s / 8s / 15s）并刷新缓存。
+- **修复一轨子格双重 Z 裁切与间隙不均**：装饰皮肤（`ornBlend > 0.5`）下不再在外层按工具中点 `tp.z` 提前丢弃整段弧，改由子格各自按 `spSub.z` 分前后半环渲染，并以 `tSlotSpan / subN` 统一子格间距，消除工具数较少时左右边缘缺块与宽窄不一的间隙。
+
+## 1.0.87 落卡确认待处理队列新增 15 秒轻量轮询
+
+- **及时发现外部渠道新消息**：为 `refreshPendingCount()` / `loadPendingRows()` 增加 15 秒轻量轮询（页面不可见时自动暂停，切回前台时立即拉取一次；「落卡确认」页签展开时同步刷新列表，收起时仅请求 `limit=1` 计数），避免一直停留在脑图/贾维斯页面时外部微信/企微待确认消息迟迟不显示。
+
+## 1.0.86 修复添加定时追问后其他工作区的待执行新建任务全被误标为该追问
+
+- **收紧 `brainFollowUpMatched` 无 `sessionId` 匹配条件**：此前卡片缺少 `sessionId`（所有新建定时任务均为此状态）时仅凭计划时间相差 ≤3 分钟就会命中本地追问索引，导致 `applyBrainFollowUps` 把所有刚排定（默认同为 1 小时后）的不同工作区新建定时任务全部改写成最后一条定时追问。现要求无 `sessionId` 时仅在 `source === 'followup'` 或同工作区且标题一致时才补回 `sessionId`，并在 `markBrainFollowUp` 中记录 `workspaceId` 与 `title`。
+- **建卡同步透传 `source: 'followup'`**：`hubCreateCard` 在 `card.followUp` 为真时写入 `body.source = 'followup'`，由中枢直接持久化追问来源，不再依赖时间窗口猜测。
+
+## 1.0.85 贾维斯模型胶囊移除倍率后缀
+
+- **只保留纯净模型名**：新增 `stripJarvisModelMultiplier`，在贾维斯运行中任务卡展示模型名时去除尾部倍率后缀（如 `(0.5x)`、`（2×）`、`[1.5x]`、`· 0.2x`、` - 3×`、` 1x`、` 0.5倍`、` x2` 等），不影响其他位置或下拉菜单的原始模型名。
+
+## 1.0.84 DSH 端模型图标升级为官方品牌矢量图标并补齐混元 / GLM / Kimi / Qwen
+
+- **内嵌官方品牌 SVG 矢量路径**：离线内嵌来自 Simple Icons / Lobe Icons 的官方品牌矢量图标（零外部请求），覆盖 `Antigravity`、`OpenAI/Codex`、`DeepSeek`、`Hunyuan (hy4/混元)`、`GLM (智谱/Z.ai)`、`Kimi (月之暗面)`、`Qwen (通义千问)` 共 7 家。
+- **DSH 端按模型/provider 自动匹配**：`resolveJarvisProviderIconKey` 支持识别 `deepseek`、`hy4`/`hunyuan`/`混元`、`glm`/`zhipu`/`z.ai`/`智谱`、`kimi`/`moonshot`/`月之暗面`、`qwen`/`qwq`/`tongyi`/`dashscope`/`通义`/`千问`、`openai`/`gpt-`/`o1-`/`o3-`/`o4-` 等，并同时比对原始模型 ID 与显示名。
+
+## 1.0.83 贾维斯运行中任务卡新增 Antigravity / Codex / DeepSeek 图标与模型名并修复非 ACP 误标
+
+- **修复非 ACP 对话误标「ACP」**：`jLiveRuns` 不再把 `brainAcpRuns` 中 `mode !== 'acp'` 的原生 DSH 会话标成 `ACP`，统一以 `resolveRunAgentModel()` 返回的 `isAcp` 作为唯一口径。
+- **新增 Antigravity / Codex / DeepSeek 内联 SVG 图标**：新增 `resolveJarvisProviderIconKey` 与 `renderJarvisProviderIcon`，在贾维斯「运行中任务」卡片右侧胶囊中按来源/模型匹配显示对应 SVG 图标与简洁模型名（完成待查看项同步显示图标并保留状态文字），悬浮提示展示完整 `agent · model`。
+- **兼容全主题样式**：为 `.dtb-jarvis-run-tag` / `.dtb-jarvis-run-tag-text` / `.dtb-jarvis-run-icon*` 增加等宽截断与三家图标辨识色。
+
 ## 1.0.82 修复新建任务粘贴图片附件偶发丢失并放行本地路径粘贴提示
 
 - **同步维护 `pendingFilesRef`**：`addPendingFiles` 与 `removePendingFile` 补齐 `pendingFilesRef.current = next`，与 `markFilesSent` / `clearPendingFiles` / `movePendingFiles` 一致，防止粘贴图片后立即按 Enter 提交时读到空 ref 丢图。

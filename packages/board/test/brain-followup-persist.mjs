@@ -59,12 +59,29 @@ const stranger = [{ id: 'server-3', sessionId: 's2', scheduleAt: 1770000000000 }
 c.applyBrainFollowUps(stranger)
 assert.equal(stranger[0].followUp, undefined, '不同会话不误标')
 
-/* —— ⑤ 卡片缺 sessionId：用索引补上，避免到点发不出去 —— */
-writeIndex([{ cardId: 'local-9', sessionId: 's3', scheduleAt: 1770000000000, at: Date.now() }])
-const noSid = [{ id: 'server-9', scheduleAt: 1770000000000 }]
-c.applyBrainFollowUps(noSid)
-assert.equal(noSid[0].followUp, true)
-assert.equal(noSid[0].sessionId, 's3', '缺 sessionId 时用索引补上')
+/* —— ⑤ 卡片缺 sessionId：只有明确追问来源或同工作区同标题时才补上，绝不误伤普通新建定时任务 —— */
+writeIndex([{ cardId: 'local-9', sessionId: 's3', scheduleAt: 1770000000000, workspaceId: 'ws-c', title: '追问进度', at: Date.now() }])
+const noSidSameFollow = [{ id: 'server-9', workspaceId: 'ws-c', title: '追问进度', scheduleAt: 1770000000000 }]
+c.applyBrainFollowUps(noSidSameFollow)
+assert.equal(noSidSameFollow[0].followUp, true, '同工作区同标题缺 sessionId 的追问卡仍可补回')
+assert.equal(noSidSameFollow[0].sessionId, 's3', '缺 sessionId 时用索引补上')
+
+const noSidBySource = [{ id: 'server-9b', workspaceId: 'ws-c', source: 'followup', title: '改过标题', scheduleAt: 1770000000000 }]
+c.applyBrainFollowUps(noSidBySource)
+assert.equal(noSidBySource[0].followUp, true, '带 source=followup 缺 sessionId 的追问卡仍可补回')
+assert.equal(noSidBySource[0].sessionId, 's3')
+
+/* —— ⑤b 回归（2026-12-26）：不同/同工作区的新建定时任务与定时追问相隔 3 分钟内，绝不能被误判成追问 —— */
+const newTasksNearFollow = [
+  { id: 'new-ws-a', workspaceId: 'ws-a', title: '工作区A新建任务', scheduleAt: 1770000000000 - 60000 },
+  { id: 'new-ws-b', workspaceId: 'ws-b', source: 'direct', title: '工作区B新建任务', scheduleAt: 1770000000000 },
+  { id: 'new-ws-c', workspaceId: 'ws-c', title: '工作区C另一个新建任务', scheduleAt: 1770000000000 + 30000 }
+]
+c.applyBrainFollowUps(newTasksNearFollow)
+assert.equal(newTasksNearFollow[0].followUp, undefined, '其他工作区的新建定时任务不能被误判成追问')
+assert.equal(newTasksNearFollow[0].sessionId, undefined, '其他工作区的新建定时任务不能被写入追问 sessionId')
+assert.equal(newTasksNearFollow[1].followUp, undefined, 'source=direct 的新建定时任务不能被误判成追问')
+assert.equal(newTasksNearFollow[2].followUp, undefined, '同工作区不同标题的新建定时任务不能被误判成追问')
 
 /* —— ⑥ 兼容老格式（{cardId:{sessionId,at}}） —— */
 store[KEY] = JSON.stringify({ 'local-old': { sessionId: 's4', at: Date.now() } })
@@ -107,8 +124,8 @@ assert.equal(judgeFn({ id: 'e', sessionId: 's6', launchedAt: 0, scheduleAt: 0, s
   '历史 direct 卡（launchedAt=0 但跑过）不能被误判成追问')
 
 /* —— ⑨ 接线检查 —— */
-assert.match(source, /function markBrainFollowUp\(cardId, sessionId, scheduleAt\)/, '写索引带上计划时间')
-assert.match(source, /markBrainFollowUp\(followCard\.id, task\.followUpSessionId, scheduleAt\)/, '建追问卡时写索引')
+assert.match(source, /function markBrainFollowUp\(cardId, sessionId, scheduleAt, meta\)/, '写索引带上计划时间与工作区/标题')
+assert.match(source, /markBrainFollowUp\(followCard\.id, task\.followUpSessionId, scheduleAt, \{/, '建追问卡时写索引')
 assert.match(source, /function brainFollowUpMatched\(card, index\)/, '按会话+时间匹配')
 assert.match(source, /brainFollowUpMatched\(card, brainFollowUps\)/, '编辑识别也用同一匹配')
 assert.match(source, /const isFollowCard = isBrainFollowUpCard\(dcCard\)/, '待执行过滤用合成判定')
