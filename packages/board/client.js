@@ -4041,6 +4041,9 @@ window.__ModuleLoader__.load({
       /* 修改节点：字号抬高到和正文同级，读得清；行距随之加大。 */
       '.dtb-brain-chain .dtb-gd-steptag{flex:none;font-size:10.5px;line-height:17px;color:var(--brain-accent)}',
       '.dtb-brain-chain .dtb-gd-steptext{flex:1;min-width:0;font-size:12px;line-height:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+      '.dtb-brain-chain .dtb-gd-stepthumbs{flex:none;display:inline-flex;align-items:center;gap:3px;margin-left:4px}',
+      '.dtb-brain-chain .dtb-gd-stepthumb{width:18px;height:18px;border-radius:4px;object-fit:cover;display:block;border:1px solid color-mix(in srgb,var(--brain-accent) 30%,transparent);background:rgba(0,0,0,.18);flex:none}',
+      '.dtb-brain-chain .dtb-gd-stepthumb-more{font-size:10px;line-height:16px;padding:0 4px;border-radius:4px;color:var(--brain-accent);background:color-mix(in srgb,var(--brain-accent) 14%,transparent);font-weight:600;flex:none}',
       /* 内容优先：要求和选项不被节点链挤压；短内容按实际高度贴合。
        * 内容比上限高时整块滚动（滚轮 + 右侧进度条），不再把底部按钮裁掉。 */
       /* 会话详情自己滚：所有块按自然高度排，装不下由面板滚，滚轮落在面板上
@@ -6158,7 +6161,7 @@ window.__ModuleLoader__.load({
       '.dtb-jarvis-backdrop.theme-divine{background:radial-gradient(ellipse 54% 50% at 48% 50%,rgba(232,204,142,.11),transparent 64%),radial-gradient(ellipse 36% 32% at 50% 48%,rgba(255,246,216,.07),transparent 58%),radial-gradient(ellipse 125% 125% at 50% 50%,#0b0906 18%,#050402 62%,#010101 100%)}',
       '.dtb-jarvis-backdrop.theme-divine .dtb-jarvis-shell::before{display:none}',
       '.dtb-jarvis-backdrop.theme-divine .dtb-jarvis-corner{display:none}',
-      '.dtb-jarvis-backdrop.theme-divine.bg-sync .dtb-jarvis-stage-bg::before{background:radial-gradient(ellipse 72% 68% at 50% 50%,rgba(12,9,5,.14) 0%,rgba(6,5,3,.28) 64%,transparent 100%)}',
+      '.dtb-jarvis-backdrop.theme-divine.bg-sync .dtb-jarvis-stage-bg::before{background:radial-gradient(circle at 50% 51%,rgba(8,6,3,.54) 0%,rgba(6,5,3,.30) 44%,transparent 74%)}',
       '.dtb-jarvis-backdrop.theme-divine .dtb-jarvis-canvas{filter:brightness(1.16) contrast(1.05) saturate(1.06)}',
       '.dtb-jarvis-backdrop.theme-divine.bg-sync .dtb-jarvis-canvas{filter:brightness(1.18) contrast(1.06) saturate(1.06)}',
       '.dtb-jarvis-backdrop.theme-divine .dtb-jarvis-head{padding:10px 276px 10px 18px;border-bottom:1px solid rgba(226,198,142,.28);background:linear-gradient(180deg,rgba(28,23,16,.84),rgba(14,11,7,.42) 82%,transparent);box-shadow:inset 0 -1px 0 rgba(255,244,214,.08)}',
@@ -6215,7 +6218,7 @@ window.__ModuleLoader__.load({
       '.dtb-jarvis-backdrop.theme-abyss{background:radial-gradient(ellipse 52% 48% at 48% 50%,rgba(220,42,64,.14),transparent 62%),radial-gradient(ellipse 36% 32% at 50% 48%,rgba(147,51,234,.11),transparent 56%),radial-gradient(ellipse 125% 125% at 50% 50%,#0b0308 18%,#050105 62%,#010002 100%)}',
       '.dtb-jarvis-backdrop.theme-abyss .dtb-jarvis-shell::before{display:none}',
       '.dtb-jarvis-backdrop.theme-abyss .dtb-jarvis-corner{display:none}',
-      '.dtb-jarvis-backdrop.theme-abyss.bg-sync .dtb-jarvis-stage-bg::before{background:radial-gradient(ellipse 72% 68% at 50% 50%,rgba(12,3,8,.16) 0%,rgba(6,2,5,.30) 64%,transparent 100%)}',
+      '.dtb-jarvis-backdrop.theme-abyss.bg-sync .dtb-jarvis-stage-bg::before{background:radial-gradient(circle at 50% 51%,rgba(8,2,5,.58) 0%,rgba(6,2,5,.32) 44%,transparent 74%)}',
       '.dtb-jarvis-backdrop.theme-abyss .dtb-jarvis-canvas{filter:brightness(1.14) contrast(1.08) saturate(1.14)}',
       '.dtb-jarvis-backdrop.theme-abyss.bg-sync .dtb-jarvis-canvas{filter:brightness(1.16) contrast(1.08) saturate(1.14)}',
       '.dtb-jarvis-backdrop.theme-abyss .dtb-jv-divine-compass{filter:drop-shadow(0 0 12px rgba(240,68,82,.42))}',
@@ -6272,7 +6275,7 @@ window.__ModuleLoader__.load({
       '.dtb-jarvis-backdrop.theme-sakura{background:radial-gradient(ellipse 54% 50% at 48% 50%,rgba(243,166,190,.13),transparent 64%),radial-gradient(ellipse 36% 32% at 50% 48%,rgba(255,230,240,.08),transparent 58%),radial-gradient(ellipse 125% 125% at 50% 50%,#10060b 18%,#070306 62%,#020102 100%)}',
       '.dtb-jarvis-backdrop.theme-sakura .dtb-jarvis-shell::before{display:none}',
       '.dtb-jarvis-backdrop.theme-sakura .dtb-jarvis-corner{display:none}',
-      '.dtb-jarvis-backdrop.theme-sakura.bg-sync .dtb-jarvis-stage-bg::before{background:radial-gradient(ellipse 72% 68% at 50% 50%,rgba(16,6,12,.14) 0%,rgba(8,3,6,.28) 64%,transparent 100%)}',
+      '.dtb-jarvis-backdrop.theme-sakura.bg-sync .dtb-jarvis-stage-bg::before{background:radial-gradient(circle at 50% 51%,rgba(12,4,9,.54) 0%,rgba(8,3,6,.30) 44%,transparent 74%)}',
       '.dtb-jarvis-backdrop.theme-sakura .dtb-jarvis-canvas{filter:brightness(1.08) contrast(1.06) saturate(1.16)}',
       '.dtb-jarvis-backdrop.theme-sakura.bg-sync .dtb-jarvis-canvas{filter:brightness(1.10) contrast(1.06) saturate(1.16)}',
       '.dtb-jarvis-backdrop.theme-sakura .dtb-jv-divine-compass{filter:drop-shadow(0 0 13px rgba(255,104,166,.58))}',
@@ -6330,7 +6333,7 @@ window.__ModuleLoader__.load({
       '.dtb-jarvis-backdrop.theme-frost{background:radial-gradient(ellipse 54% 50% at 48% 50%,rgba(142,214,255,.14),transparent 64%),radial-gradient(ellipse 36% 32% at 50% 48%,rgba(224,246,255,.08),transparent 58%),radial-gradient(ellipse 125% 125% at 50% 50%,#071320 18%,#030912 62%,#010306 100%)}',
       '.dtb-jarvis-backdrop.theme-frost .dtb-jarvis-shell::before{display:none}',
       '.dtb-jarvis-backdrop.theme-frost .dtb-jarvis-corner{display:none}',
-      '.dtb-jarvis-backdrop.theme-frost.bg-sync .dtb-jarvis-stage-bg::before{background:radial-gradient(ellipse 72% 68% at 50% 50%,rgba(7,18,32,.14) 0%,rgba(4,10,18,.28) 64%,transparent 100%)}',
+      '.dtb-jarvis-backdrop.theme-frost.bg-sync .dtb-jarvis-stage-bg::before{background:radial-gradient(circle at 50% 51%,rgba(4,12,22,.54) 0%,rgba(4,10,18,.30) 44%,transparent 74%)}',
       '.dtb-jarvis-backdrop.theme-frost .dtb-jarvis-canvas{filter:brightness(1.08) contrast(1.06) saturate(1.12)}',
       '.dtb-jarvis-backdrop.theme-frost.bg-sync .dtb-jarvis-canvas{filter:brightness(1.10) contrast(1.06) saturate(1.12)}',
       '.dtb-jarvis-backdrop.theme-frost .dtb-jv-divine-compass{filter:drop-shadow(0 0 13px rgba(122,208,255,.56))}',
@@ -6571,7 +6574,7 @@ window.__ModuleLoader__.load({
       '.dtb-jarvis-head-right{display:flex;align-items:center;gap:10px;font-size:11px;color:rgba(186,230,253,.72);white-space:nowrap;flex:none}',
       '.dtb-jarvis-body{position:relative;z-index:2;flex:1;min-height:0;display:flex;align-items:stretch;justify-content:flex-end;padding:16px 18px 10px;pointer-events:none}',
       '.dtb-jarvis-core-caption{position:absolute;left:50%;bottom:124px;transform:translateX(-50%);z-index:2;text-align:center;display:flex;flex-direction:column;gap:3px;max-width:min(540px,80%);padding:6px 14px;border-radius:999px;background:rgba(2,12,24,.58);border:1px solid rgba(56,189,248,.18);backdrop-filter:blur(8px);pointer-events:none}',
-      '.dtb-jarvis-canvas{width:100%;height:100%;display:block;cursor:grab;touch-action:none;will-change:transform;contain:layout style paint}',
+      '.dtb-jarvis-canvas{width:100%;height:100%;display:block;cursor:grab;touch-action:none;contain:layout style paint}',
       '.dtb-jarvis-canvas.dragging{cursor:grabbing}',
       '.dtb-jarvis-canvas.clickable{cursor:pointer}',
       '.dtb-jarvis-core-main{font-size:13px;font-weight:600;color:#e0f2fe;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
@@ -6585,6 +6588,10 @@ window.__ModuleLoader__.load({
       '.dtb-jarvis-shell.compact .dtb-jarvis-legend{top:6px;left:10px;gap:8px;padding:3px 8px;font-size:9px}',
       '.dtb-jarvis-shell.compact .dtb-jarvis-side-col{width:min(240px,54%);min-width:160px}',
       '.dtb-jarvis-shell.compact .dtb-jarvis-card{padding:8px 10px;gap:6px}',
+      '.dtb-jarvis-shell.compact .dtb-jarvis-mini-chip{padding:2px 7px;font-size:10px;gap:4px}',
+      '.dtb-jarvis-shell.compact .dtb-jarvis-card-head{font-size:10px;padding-bottom:4px}',
+      '.dtb-jarvis-shell.compact .dtb-jarvis-card-meta,.dtb-jarvis-shell.compact .dtb-jarvis-step-detail,.dtb-jarvis-shell.compact .dtb-jarvis-exec-snippet{font-size:10px}',
+      '.dtb-jarvis-shell.compact .dtb-jarvis-step,.dtb-jarvis-shell.compact .dtb-jarvis-exec-row,.dtb-jarvis-shell.compact .dtb-jarvis-run-item{font-size:11px}',
       '.dtb-jarvis-shell.compact .dtb-jarvis-foot{padding:7px 10px}',
       '.dtb-jarvis-shell.compact .dtb-jarvis-corner{width:12px;height:12px}',
       '.dtb-jarvis-card-dismiss{border:0;background:transparent;color:rgba(186,230,253,.6);font-size:14px;line-height:1;cursor:pointer;padding:0 2px}',
@@ -8697,21 +8704,16 @@ window.__ModuleLoader__.load({
         canvas.addEventListener('dblclick', onDoubleClick)
         canvas.addEventListener('click', onCanvasClick)
 
-        // 缓存画布尺寸与智能 DPR（<=2 且总像素预算 <=2.6M px），彻底消除每帧 getBoundingClientRect() 强制回流
+        // 缓存画布尺寸并保持屏幕原生 DPR（适配 4K 高分屏 1:1 物理像素锐度，不再强行降分），彻底消除每帧 getBoundingClientRect() 强制回流
         var cachedDpr = 1
         var sizeDirty = true
-        function getRenderDpr(cssW, cssH) {
-          var raw = Math.min(window.devicePixelRatio || 1, 2)
-          var area = Math.max(1, cssW * cssH)
-          if (area * raw * raw > 2600000) {
-            raw = Math.max(1.25, Math.sqrt(2600000 / area))
-          }
-          return raw
+        function getRenderDpr() {
+          return Math.min(window.devicePixelRatio || 1, 2.5)
         }
         function syncCanvasSize() {
           var rect = canvas.getBoundingClientRect()
           if (!rect.width || !rect.height) return
-          var dpr = getRenderDpr(rect.width, rect.height)
+          var dpr = getRenderDpr()
           cachedDpr = dpr
           var w = Math.max(160, Math.round(rect.width * dpr))
           var h = Math.max(160, Math.round(rect.height * dpr))
@@ -8730,9 +8732,9 @@ window.__ModuleLoader__.load({
         syncCanvasSize()
 
         function labelUiScale(dpr, baseScale) {
-          var bR = lastGeom.baseR || lastGeom.R || (dpr * 145)
-          // 窗口/DPI 适配仅按未缩放的基础半径 baseR 约束；用户滚轮缩放 camCur.zoom 单独直乘，使文字随滚轮平滑放大缩小
-          var winFit = clamp(bR / Math.max(1, dpr * 145), 0.86, 1.06)
+          var bR = lastGeom.baseR || lastGeom.R || (dpr * 180)
+          // 窗口/小屏适配按基础半径 baseR 等比缩放（下限放宽到 0.36，小屏/缩小模式字体同步缩小不挤占轨道）；滚轮缩放单独直乘
+          var winFit = clamp(bR / Math.max(1, dpr * 180), 0.36, 1.08)
           var zoomMul = clamp(Number(lastGeom.zoom) || 1, 0.65, 1.85)
           return dpr * (baseScale || 0.68) * winFit * zoomMul
         }
@@ -8741,7 +8743,7 @@ window.__ModuleLoader__.load({
           if (!text) return null
           var sc = Number(fontScale) || 1
           var uiSc = labelUiScale(dpr, 0.68)
-          var fs = Math.max(5.5 * dpr, (active ? 10.5 : 9.5) * sc * uiSc)
+          var fs = Math.max(3.8 * dpr, (active ? 10.5 : 9.5) * sc * uiSc)
           ctx.font = ((active || sc > 1.15) ? '700 ' : '500 ') + fs.toFixed(2) + 'px ' + FONT
           var tw = ctx.measureText(text).width
           var padSc = uiSc * 0.85
@@ -9179,15 +9181,24 @@ window.__ModuleLoader__.load({
           var visMul = (isSyncBg ? 1.85 : 1.78) * prefBright
           var lwMul = isSyncBg ? 1.32 : 1.24
 
-          // ── A. 最底层环境光晕（透明壁纸模式下按设置决定是否铺球域柔暗光垫） ──
+          // ── A. 最底层环境光晕（透明壁纸模式下铺设外围柔暗光垫 + 球壳专属浓暗核垫，零模糊开销压黑球体外壳） ──
           if (isSyncBg && prefPad) {
             var padG = ctx.createRadialGradient(cx, cy, R * 0.08, cx, cy, R * 1.78)
-            padG.addColorStop(0, 'rgba(2,8,16,0.58)')
-            padG.addColorStop(0.56, 'rgba(2,8,16,0.32)')
-            padG.addColorStop(0.84, 'rgba(2,8,16,0.09)')
+            padG.addColorStop(0, 'rgba(2,8,16,0.62)')
+            padG.addColorStop(0.56, 'rgba(2,8,16,0.34)')
+            padG.addColorStop(0.84, 'rgba(2,8,16,0.10)')
             padG.addColorStop(1, 'rgba(0,0,0,0)')
             ctx.fillStyle = padG
             ctx.beginPath(); ctx.arc(cx, cy, R * 1.8, 0, TAU); ctx.fill()
+
+            var coreDarkR = R * 0.96
+            var coreDarkG = ctx.createRadialGradient(cx, cy, coreDarkR * 0.12, cx, cy, coreDarkR)
+            coreDarkG.addColorStop(0, 'rgba(2,4,8,0.52)')
+            coreDarkG.addColorStop(0.68, 'rgba(2,4,8,0.34)')
+            coreDarkG.addColorStop(0.88, 'rgba(2,4,8,0.12)')
+            coreDarkG.addColorStop(1, 'rgba(0,0,0,0)')
+            ctx.fillStyle = coreDarkG
+            ctx.beginPath(); ctx.arc(cx, cy, coreDarkR, 0, TAU); ctx.fill()
           }
           var ambG = ctx.createRadialGradient(cx, cy, R * 0.1, cx, cy, R * (1.48 + breathVal * 0.22 * smoothEnergy))
           ambG.addColorStop(0, 'rgba(' + pal.core2 + ',' + Math.min(0.62, (0.2 + breathVal * 0.14 * smoothEnergy) * visMul).toFixed(3) + ')')
@@ -11096,7 +11107,7 @@ window.__ModuleLoader__.load({
                 ctx.strokeStyle = 'rgba(' + pal.active + ',' + (0.45 + breathVal * 0.25).toFixed(3) + ')'
                 ctx.lineWidth = Math.max(0.75, 0.95 * scAm)
                 ctx.beginPath(); ctx.moveTo(wsAmPt.x, wsAmPt.y); ctx.lineTo(wsEdgePt.x, wsEdgePt.y); ctx.stroke()
-                var fsAm = Math.max(5.5 * dpr, 10.5 * scAm)
+                var fsAm = Math.max(3.8 * dpr, 10.5 * scAm)
                 var fsAmStr = fsAm.toFixed(2)
                 var dotR = Math.max(1.8, 2.4 * scAm)
                 var dotGap = 4.6 * scAm
@@ -11394,21 +11405,7 @@ window.__ModuleLoader__.load({
             ctx.restore()
           }
 
-          // ── H. 贴身极简校准双细环（同步按 R_CORE 缩放，与正面一轨保持清晰留白） ──
-          var rRing1 = R_CORE * (1.06 + breathVal * 0.03 * smoothEnergy)
-          var rRing2 = R_CORE * 1.13
-          ctx.strokeStyle = 'rgba(' + pal.ring + ',' + Math.min(0.85, (0.24 + breathVal * 0.2 * smoothEnergy) * visMul).toFixed(3) + ')'
-          ctx.lineWidth = Math.max(0.8, 0.9 * lwMul * (dpr * 0.55))
-          ctx.beginPath(); ctx.arc(cx, cy, rRing1, 0, TAU); ctx.stroke()
-
-          ctx.save(); ctx.translate(cx, cy); ctx.rotate(innerRingRot)
-          ctx.strokeStyle = 'rgba(' + pal.ring + ',' + Math.min(0.65, 0.18 * visMul).toFixed(3) + ')'
-          ctx.lineWidth = Math.max(0.65, 0.75 * lwMul * (dpr * 0.55))
-          ctx.setLineDash([2.2 * dpr * 0.5, 4.5 * dpr * 0.5])
-          ctx.beginPath(); ctx.arc(0, 0, rRing2, 0, TAU); ctx.stroke()
-          ctx.restore()
-
-          // ── H2. 前景 3D 功能化外部轨道（第一排=工具 / 第二排=全部工作区+对话框） ──
+          // ── H2. 前景 3D 功能化外部轨道（第一排=工具 / 第二排=全部工作区+对话框；已移除球体外层 2D 校准实/虚线圆） ──
           drawDivineRuneRings(true)
           drawOuterOrbits(true)
           drawDivineFeathers(false)
@@ -13378,6 +13375,41 @@ window.__ModuleLoader__.load({
       return false
     }
 
+    function extractContentImages(content) {
+      if (!Array.isArray(content)) return []
+      var out = []
+      for (var i = 0; i < content.length; i++) {
+        var block = content[i]
+        if (!block || typeof block !== 'object') continue
+        var isImgBlock = block.type === 'image' ||
+          (block.type === 'file' && typeof block.mediaType === 'string' && block.mediaType.indexOf('image/') === 0)
+        if (!isImgBlock) continue
+        var alt = String(block.name || (block.attachment && block.attachment.name) || '图片')
+        var inlineData = typeof block.data === 'string' && block.data
+          ? block.data
+          : (block.source && typeof block.source.data === 'string' && block.source.data ? block.source.data : '')
+        if (inlineData) {
+          var mt = block.mediaType || (block.source && block.source.mediaType) || 'image/png'
+          out.push({ kind: 'data', url: inlineData.indexOf('data:') === 0 ? inlineData : ('data:' + mt + ';base64,' + inlineData), alt: alt })
+          continue
+        }
+        var att = (block.attachment && typeof block.attachment === 'object' && block.attachment.attachmentId)
+          ? block.attachment
+          : (typeof block.attachmentId === 'string' && block.attachmentId
+              ? { attachmentId: block.attachmentId, mediaType: block.mediaType || 'image/png', name: block.name || '' }
+              : null)
+        if (att) {
+          out.push({ kind: 'attachment', attachment: att, key: att.attachmentId, alt: alt })
+          continue
+        }
+        var directUrl = (typeof block.url === 'string' && block.url) || (typeof block.src === 'string' && block.src) || ''
+        if (directUrl) {
+          out.push({ kind: 'url', url: directUrl, alt: alt })
+        }
+      }
+      return out
+    }
+
     /** Text of one durable user/assistant event, or '' for anything else. */
     function eventText(event) {
       if (!event || !event.data) return ''
@@ -13406,12 +13438,15 @@ window.__ModuleLoader__.load({
         var event = entry.event
         var text = eventText(event)
         if (!text) continue
-        out.push({
+        var imgs = event.type === 'user/message' ? extractContentImages(event.data && event.data.content) : []
+        var row = {
           key: String(event.seq === undefined ? i : event.seq),
           role: event.type === 'user/message' ? 'user' : 'assistant',
           text: text,
           time: event.time || 0
-        })
+        }
+        if (imgs.length) row.images = imgs
+        out.push(row)
       }
       var cap = typeof limit === 'number' ? limit : TRANSCRIPT_LIMIT
       return out.length > cap ? out.slice(out.length - cap) : out
@@ -13807,6 +13842,80 @@ window.__ModuleLoader__.load({
       if (!sessionId) return null
       return { sessionId: String(sessionId), path: value }
     }
+    function BrainStepThumb(props) {
+      var item = props && props.item
+      var sessionId = String((props && props.sessionId) || '')
+      var directUrl = item && (item.kind === 'data' || item.kind === 'url') ? item.url : ''
+      var urlState = useState(directUrl)
+      var url = urlState[0]
+      var setUrl = urlState[1]
+      var attKey = item && item.kind === 'attachment' && item.attachment ? String(item.attachment.attachmentId || '') : ''
+      useEffect(function () {
+        if (directUrl) { setUrl(directUrl); return undefined }
+        if (!item || item.kind !== 'attachment' || !item.attachment || !sessionId) return undefined
+        var alive = true
+        var ownedObjectUrl = ''
+        var loadPromise = null
+        if (uiConversationSvc && typeof uiConversationSvc.imageUrl === 'function') {
+          try { loadPromise = Promise.resolve(uiConversationSvc.imageUrl(sessionId, item.attachment)) } catch (e) { loadPromise = null }
+        }
+        if (!loadPromise && sessionsSvc && typeof sessionsSvc.binding === 'function') {
+          try {
+            var b = sessionsSvc.binding(sessionId)
+            if (b && b.session && typeof b.session.readAttachment === 'function') {
+              loadPromise = Promise.resolve(b.session.readAttachment(item.attachment)).then(function (res) {
+                if (!res || res.ok === false || !res.value) return ''
+                var v = res.value
+                if (typeof v.url === 'string' && v.url) return v.url
+                if (v.data) {
+                  var bytes = v.data.bytes || v.data
+                  var mt = v.mediaType || item.attachment.mediaType || 'image/png'
+                  if (typeof bytes === 'string') return bytes.indexOf('data:') === 0 ? bytes : ('data:' + mt + ';base64,' + bytes)
+                  if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+                    ownedObjectUrl = URL.createObjectURL(new Blob([bytes], { type: mt }))
+                    return ownedObjectUrl
+                  }
+                }
+                return ''
+              })
+            }
+          } catch (e) { loadPromise = null }
+        }
+        if (loadPromise) {
+          loadPromise.then(function (resolved) {
+            if (alive && typeof resolved === 'string' && resolved) setUrl(resolved)
+          }).catch(function () {})
+        }
+        return function () {
+          alive = false
+          if (ownedObjectUrl) { try { URL.revokeObjectURL(ownedObjectUrl) } catch (e) { /* ignore */ } }
+        }
+      }, [directUrl, attKey, sessionId])
+      if (!url) return null
+      return h('img', {
+        className: 'dtb-gd-stepthumb',
+        src: url,
+        alt: String((item && item.alt) || '图片'),
+        title: String((item && item.alt) || '附带图片'),
+        loading: 'lazy',
+        decoding: 'async'
+      })
+    }
+
+    function BrainStepThumbs(props) {
+      var list = Array.isArray(props && props.images) ? props.images : []
+      if (!list.length) return null
+      var maxShow = 3
+      var shown = list.slice(0, maxShow)
+      var extra = list.length - shown.length
+      return h('span', { className: 'dtb-gd-stepthumbs', title: '附带 ' + list.length + ' 张图片' },
+        shown.map(function (item, idx) {
+          return h(BrainStepThumb, { key: (item && item.key) || ('img-' + idx), item: item, sessionId: props.sessionId })
+        }),
+        extra > 0 ? h('span', { className: 'dtb-gd-stepthumb-more' }, '+' + extra) : null
+      )
+    }
+
     function MdImage(props) {
       var mdImageState = useState({ url: '', loading: true, error: '' })
       var state = mdImageState[0]
@@ -15397,7 +15506,7 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
         if (!brainSessionSwitchOpen) return undefined
         function onDocPointerDown(event) {
           var target = event.target
-          if (target && typeof target.closest === 'function' && target.closest('.dtb-brain-session-pick,.dtb-brain-side-switch')) return
+          if (target && typeof target.closest === 'function' && target.closest('.dtb-brain-session-pick,.dtb-brain-side-switch,.dtb-menu')) return
           setBrainSessionSwitchOpen(false)
         }
         document.addEventListener('pointerdown', onDocPointerDown, true)
@@ -17593,6 +17702,7 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
               turns.push({
                 id: item.key === undefined ? null : 'msg-' + item.key,
                 text: item.text,
+                images: Array.isArray(item.images) && item.images.length ? item.images : null,
                 reply: '',
                 endSeq: Number.isSafeInteger(itemSeq) ? itemSeq : null,
                 time: item.time || 0
@@ -27387,11 +27497,14 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
                           className: 'dtb-brain-session-pick-row',
                           type: 'button',
                           role: 'option',
-                          title: sibTitle,
+                          title: sibTitle + '（右键：改名 / 归档 / 建立追问）',
                           onClick: function (event) {
                             stopEvent(event)
                             setBrainPickSession(sib.id)
                             setBrainSessionSwitchOpen(false)
+                          },
+                          onContextMenu: function (event) {
+                            openBrainSessionMenu(event, { id: sib.id, wsId: pickSessionWs || '', title: sibTitle })
                           }
                         },
                           h('span', { className: 'dtb-brain-session-pick-name' }, sibTitle),
@@ -27546,7 +27659,8 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
                       onClick: function () { setBrainTurn(index === turns.length - 1 ? -1 : (turns[index].id || index)); setBrainReplyOpen(true) }
                     },
                       h('span', { className: 'dtb-gd-steptag' }, stepTag),
-                      h('span', { className: 'dtb-gd-steptext' }, turn.text || '（空）')
+                      h('span', { className: 'dtb-gd-steptext' }, turn.text || '（空）'),
+                      turn.images && turn.images.length ? h(BrainStepThumbs, { sessionId: pickSession.id, images: turn.images }) : null
                     )
                   }))
               )
