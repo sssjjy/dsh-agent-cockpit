@@ -52,8 +52,8 @@ export const SERVER_INSTRUCTIONS = [
   '2. memory_expand：从摘要或检索结果看到相关条目时，按 8 位 ID 展开单条 KEY 全文。',
   '3. memory_search：按关键词（支持空格多词 AND）由近到远扩搜全库记忆（可限定 key/project/daily/memory/user 轨道）。',
   '4. transcript_search：需要回忆历史对话细节时，跨工作区或按指定工作区检索历史会话正文。',
-  '5. memory_log：完成有实质进展或变更的任务后，按需追加简明记录到今日 daily 与当前项目 project 日志（一次可同时写两轨）。',
-  '6. memory_propose：仅在形成可复用的规则、关键决策或踩坑结论时提交候选 KEY 到待确认队列（附一句简明 summary），不要提交一次性过程流水账。',
+  '5. memory_log：完成有实质代码改动、排障定位或方案决策的任务后，在最终回复前主动追加简明记录到今日 daily 与当前项目 project 日志（一次可同时写两轨，纯简单问答不调用）。',
+  '6. memory_propose：完成任务时若形成可复用的规则、关键决策或踩坑结论，在最终回复前主动提交候选 KEY 到待确认队列（附一句简明 summary，无需等用户提醒；不要提交一次性过程流水账）。',
 ].join('\n')
 
 function getMemRoot() {
@@ -226,6 +226,7 @@ function postJson(port, urlPath, bodyObj, timeoutMs = 4000) {
       headers: {
         'Content-Type': 'application/json',
         'Content-Length': Buffer.byteLength(payload, 'utf8'),
+        Origin: `http://127.0.0.1:${port}`,
       },
     }, (res) => {
       const chunks = []
@@ -267,6 +268,7 @@ export async function toolMemoryPropose(args = {}) {
 
   // 优先走本地 DSH HTTP enqueue API（实时刷新工作台「待确认记忆」红点）
   const port = readDshPort(home)
+  let httpAuthBlocked = false
   if (port) {
     try {
       const resp = await postJson(port, '/memory-evolve/api/suggestions/enqueue', {
@@ -276,12 +278,15 @@ export async function toolMemoryPropose(args = {}) {
       if (resp.status >= 200 && resp.status < 300) {
         return `已提交至 DSH 待确认记忆队列（HTTP ${resp.status}，端口 ${port}）：${resp.text}${conflictNote}`
       }
+      if (resp.status === 401 || resp.status === 403) {
+        httpAuthBlocked = true
+      }
     } catch (err) {
       logStderr(`enqueue HTTP fallback (${err.message})`)
     }
   }
 
-  // 离线兜底：直接经 SuggestionQueue + enqueueSuggestion 写入 SUGGESTIONS.jsonl
+  // 离线/鉴权兜底：直接经 SuggestionQueue + enqueueSuggestion 写入 SUGGESTIONS.jsonl
   const binding = memoryBinding(workspaceId ? { memoryWorkspaceId: workspaceId, session: { header: { cwd } } } : cwd, root, home)
   const resolvedWorkspaceId = workspaceId || binding?.workspaceId || ''
   const agent = memorySuggestionAgent({ cwd, workspaceId: resolvedWorkspaceId }, null)
@@ -291,7 +296,9 @@ export async function toolMemoryPropose(args = {}) {
   const deduped = typeof outcome.message === 'string' && outcome.message !== ''
   const baseMsg = deduped
     ? '队列中已存在相同候选条目（已去重）。'
-    : `DSH 未响应 HTTP，已离线写入待确认队列 SUGGESTIONS.jsonl（工作区：${binding?.title || cwd}）。`
+    : (httpAuthBlocked
+        ? `已写入待确认队列 SUGGESTIONS.jsonl（工作区：${binding?.title || cwd}；DSH HTTP 端口需桌面会话认证，工作台待确认记忆会自动读取）。`
+        : `DSH 未响应 HTTP，已离线写入待确认队列 SUGGESTIONS.jsonl（工作区：${binding?.title || cwd}）。`)
   return baseMsg + conflictNote
 }
 

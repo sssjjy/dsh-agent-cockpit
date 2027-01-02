@@ -536,6 +536,9 @@ const source = raw.replace(/\r\n/g, '\n')
     '画出会话详情与「选择」清单时不应抛异常：' +
       (detail.thrown && detail.thrown.stack ? detail.thrown.stack.split('\n').slice(0, 6).join('\n') : ''))
   assert.equal(countByClass(detail.out, 'dtb-brain-side-switch'), 1, '标题右侧要有「选择」按钮')
+  assert.equal(countByClass(detail.out, 'dtb-brain-side-actions'), 1, '标题右侧要有按钮操作组')
+  assert.ok(JSON.stringify(detail.out).includes('修改当前对话标题') && JSON.stringify(detail.out).includes('归档当前对话'),
+    '会话详情标题栏应渲染修改标题与归档按钮')
   assert.equal(countByClass(detail.out, 'dtb-brain-session-pick-row'), 1,
     'w1 里除了 s1 只剩 s2，清单恰好一条')
   assert.ok(JSON.stringify(detail.out).includes('任务二'), '清单里列的是同一工作区的另一个对话（s2）')

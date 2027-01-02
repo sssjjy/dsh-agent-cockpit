@@ -104,5 +104,11 @@
     "test:board:lint": "node packages/board/test/lint.mjs",
     "test:memory": "node --test packages/memory/test/*.test.mjs",
     "test:skills": "node packages/skills/test/contract.mjs && node packages/skills/test/selftest.mjs && node packages/skills/test/integration.mjs && node packages/skills/test/apply.mjs"
+  },
+  "devDependencies": {
+    "@floating-ui/dom": "^1.8.1",
+    "esbuild": "^0.28.2",
+    "lucide": "^1.96.0",
+    "motion": "^15.0.3"
   }
 }

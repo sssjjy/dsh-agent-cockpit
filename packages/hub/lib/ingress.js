@@ -544,6 +544,12 @@ export function resolvePending(db, input = {}) {
   /* 合并批次进来的项：确认落卡后回执仍要挂上批次，能追溯由哪几条消息组成。 */
   const batchId = row.external_id && row.external_id.indexOf('batch:') === 0 ? row.external_id.slice(6) : ''
   const command = JSON.parse(row.command_json || '{}')
+  const nonEmptyMeta = (v) => {
+    const s = String(v || '').trim()
+    return s || undefined
+  }
+  const resolvedMode = nonEmptyMeta(input.mode !== undefined ? input.mode : command.mode)
+  const isAcpConfirm = resolvedMode === 'acp' || Boolean(nonEmptyMeta(input.acpAgent !== undefined ? input.acpAgent : command.acpAgent))
   const result = ingestRequirement(db, {
     ...command,
     text: row.text,
@@ -555,6 +561,13 @@ export function resolvePending(db, input = {}) {
     projectId: projectId || undefined,
     targetTaskId: input.targetTaskId || command.targetTaskId || defaultTargetTaskId,
     intent: input.intent || command.intent || defaultIntent,
+    mode: isAcpConfirm ? 'acp' : undefined,
+    acpAgent: isAcpConfirm ? nonEmptyMeta(input.acpAgent !== undefined ? input.acpAgent : command.acpAgent) : undefined,
+    acpModel: isAcpConfirm ? nonEmptyMeta(input.acpModel !== undefined ? input.acpModel : command.acpModel) : undefined,
+    acpEffort: isAcpConfirm ? nonEmptyMeta(input.acpEffort !== undefined ? input.acpEffort : command.acpEffort) : undefined,
+    modelProvider: !isAcpConfirm ? nonEmptyMeta(input.modelProvider !== undefined ? input.modelProvider : command.modelProvider) : undefined,
+    modelId: !isAcpConfirm ? nonEmptyMeta(input.modelId !== undefined ? input.modelId : command.modelId) : undefined,
+    modelEffort: !isAcpConfirm ? nonEmptyMeta(input.modelEffort !== undefined ? input.modelEffort : command.modelEffort) : undefined,
     /* 已由人确认，不再受 createMode 影响。 */
     confirmed: true,
     receiptFingerprint: row.request_hash || undefined,
@@ -1059,6 +1072,11 @@ export function ingestRequirement(db, input) {
     action = 'append'
   } else if (target) {
     const relation = intent === 'serial' ? 'serial' : 'parallel'
+    const isAcpTask = String(input.mode || '').trim().toLowerCase() === 'acp' || Boolean(String(input.acpAgent || '').trim())
+    const nonEmpty = (v) => {
+      const s = String(v || '').trim()
+      return s || undefined
+    }
     result = createTask(db, {
       projectId: project.projectId,
       parentTaskId: target.id,
@@ -1070,14 +1088,23 @@ export function ingestRequirement(db, input) {
       sourceRef: externalId,
       enqueue: true,
       actor,
-      modelProvider: input.modelProvider,
-      modelId: input.modelId,
-      modelEffort: input.modelEffort,
+      mode: isAcpTask ? 'acp' : undefined,
+      acpAgent: isAcpTask ? nonEmpty(input.acpAgent) : undefined,
+      acpModel: isAcpTask ? nonEmpty(input.acpModel) : undefined,
+      acpEffort: isAcpTask ? nonEmpty(input.acpEffort) : undefined,
+      modelProvider: !isAcpTask ? nonEmpty(input.modelProvider) : undefined,
+      modelId: !isAcpTask ? nonEmpty(input.modelId) : undefined,
+      modelEffort: !isAcpTask ? nonEmpty(input.modelEffort) : undefined,
       idempotencyKey: input.idempotencyKey,
       now
     })
     action = relation === 'serial' ? 'create_serial' : 'create_parallel'
   } else {
+    const isAcpTask = String(input.mode || '').trim().toLowerCase() === 'acp' || Boolean(String(input.acpAgent || '').trim())
+    const nonEmpty = (v) => {
+      const s = String(v || '').trim()
+      return s || undefined
+    }
     result = createTask(db, {
       projectId: project.projectId,
       title: input.title ? String(input.title) : deriveTitle(text),
@@ -1087,11 +1114,15 @@ export function ingestRequirement(db, input) {
       sourceRef: externalId,
       enqueue: input.enqueue !== false,
       actor,
-      /* 中枢输入框选的模型/推理强度：落到卡上，启动时用它。
+      /* 中枢输入框/落卡确认选的执行器与模型/推理强度：落到卡上，启动时用它。
        * 空串表示跟随宿主默认，不写进 card_meta。 */
-      modelProvider: input.modelProvider,
-      modelId: input.modelId,
-      modelEffort: input.modelEffort,
+      mode: isAcpTask ? 'acp' : undefined,
+      acpAgent: isAcpTask ? nonEmpty(input.acpAgent) : undefined,
+      acpModel: isAcpTask ? nonEmpty(input.acpModel) : undefined,
+      acpEffort: isAcpTask ? nonEmpty(input.acpEffort) : undefined,
+      modelProvider: !isAcpTask ? nonEmpty(input.modelProvider) : undefined,
+      modelId: !isAcpTask ? nonEmpty(input.modelId) : undefined,
+      modelEffort: !isAcpTask ? nonEmpty(input.modelEffort) : undefined,
       idempotencyKey: input.idempotencyKey,
       now
     })

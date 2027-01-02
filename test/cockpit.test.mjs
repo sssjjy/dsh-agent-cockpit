@@ -282,6 +282,11 @@ test('client.js 符合 DSH ModuleLoader 线格式：id 等于 package.json.name 
   const exported = loaded[0].factory(fakeRequire)
   assert.equal(typeof exported.apply, 'function', '必须导出合并后的 apply 函数')
   assert.equal(Array.isArray(exported.inject), true)
+  assert.equal(
+    exported.inject.some((dep) => String(dep).startsWith('@') || String(dep).includes('/')),
+    false,
+    'client.js 导出的 Cordis inject 只能是运行时服务名（如 slots），禁止混入 @deepseek-ai/* 包名导致整包挂起不挂载'
+  )
   assert.equal(typeof exported.zh, 'object')
   assert.equal(typeof exported.en, 'object')
 })

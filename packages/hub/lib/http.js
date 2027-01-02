@@ -1,3 +1,6 @@
+import fs from 'node:fs'
+import path from 'node:path'
+
 import { HubError } from './errors.js'
 import { attributeWithModel, getIngressModel, ingressModelInfo, setIngressModel } from './attribution.js'
 import { listAttributionHistory, recordAttribution } from './attribution-history.js'
@@ -8,6 +11,37 @@ import { addProjectAlias, listProjectAliases, listProjects, rebindProjectPath, r
 import { appendMessage, batchDetail, flushDue, getCoalesceConfig, listOpenBatches, setCoalesceConfig } from './coalesce.js'
 import { MODEL_AUTO_CONFIDENCE, ingestRequirement, listPending, quickPendingCommand, resolvePending } from './ingress.js'
 import { createIngressTrace, getIngressTrace, normalizeTraceId, pushTraceStep } from './ingress-trace.js'
+import {
+  checkPhoneReadyForFinance,
+  collectChatTools,
+  deleteTransaction,
+  listJarvisChatToolsCatalog,
+  executePcWechatSend,
+  executeSendEmail,
+  exportFinanceMonthToObsidian,
+  insertTransaction,
+  maskMailConfig,
+  openFinanceDb,
+  parseNotificationWebhookText,
+  queryFinanceSummary,
+  readMailConfig,
+  resolveJarvisRoute,
+  runJarvisChat,
+  setAccountBalance,
+  syncAllFinanceSources,
+  testMailConnection,
+  upsertMailAccount
+} from './jarvis-chat.js'
+import {
+  checkBiliAccountStatus,
+  fetchBiliFeed,
+  maskBiliSocialConfig,
+  readBiliCruiseLogs,
+  readBiliSocialConfig,
+  resetBiliUsage,
+  runBiliCruiseOnce,
+  saveBiliSocialConfig
+} from './bili-social-tools.js'
 import { inspectLlmInjection, probeAttribution } from './llm-probe.js'
 import * as ledger from './ledger.js'
 import { getSource, listSources, normalizeSourceKey, patchSource } from './sources.js'
@@ -199,7 +233,12 @@ export function createHttpHandler({
   experienceManager = null,
   executionMonitor = null,
   launchTask = null,
-  createWorkspace = null
+  createWorkspace = null,
+  sendWechat = null,
+  sendEmail = null,
+  mailConfigFile = '',
+  financeDbPath = '',
+  syncFinance = null
 }) {
   return async function handler(req, res) {
     try {
@@ -516,6 +555,620 @@ export function createHttpHandler({
         return
       }
 
+      if (method === 'GET' && parts[0] === 'jarvis' && parts[1] === 'chat' && parts[2] === 'tools' && parts.length === 3) {
+        const collected = listJarvisChatToolsCatalog({ db, ctx, launchTask, memoriesRoot })
+        sendJson(res, 200, {
+          ok: true,
+          count: collected.names.length,
+          tools: collected.names,
+          detailed: collected.entries.map((e) => ({
+            name: e.name,
+            description: String((e.schema && e.schema.description) || '').slice(0, 140)
+          })),
+          videoDirect: Boolean(collected.videoDirect),
+          musicDirect: Boolean(collected.musicDirect)
+        })
+        return
+      }
+
+      if (method === 'GET' && parts[0] === 'jarvis' && parts[1] === 'chat' && parts[2] === 'catalog' && parts.length === 3) {
+        const aliasesObj = (listWorkspaceAliases(db) || {}).aliases || {}
+        const aliasOf = (rawPath) => {
+          const k = String(rawPath || '').trim().replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()
+          return (k && aliasesObj[k]) ? String(aliasesObj[k]) : ''
+        }
+        const byWsId = new Map()
+        const projects = listProjects(db)
+        const projectByWs = new Map()
+        for (const p of projects) {
+          if (!p || p.state !== 'active') continue
+          if (p.workspaceId) projectByWs.set(p.workspaceId, p)
+        }
+        const snap = workspaceManager && typeof workspaceManager.snapshotFast === 'function'
+          ? workspaceManager.snapshotFast()
+          : null
+        const nodes = Array.isArray(snap?.nodes) ? snap.nodes : []
+        for (const n of nodes) {
+          if (!n || !n.workspaceId) continue
+          if (n.status && n.status !== 'available') continue
+          const p = projectByWs.get(n.workspaceId)
+          const pPath = String(n.path || p?.rootPath || '').trim()
+          const title = aliasOf(pPath) || String(n.alias || n.title || p?.title || (pPath ? path.basename(pPath) : n.workspaceId)).trim()
+          byWsId.set(n.workspaceId, {
+            workspaceId: n.workspaceId,
+            projectId: String(n.projectId || p?.projectId || p?.id || ''),
+            parentWorkspaceId: String(n.parentWorkspaceId || n.parentId || p?.parentWorkspaceId || ''),
+            title,
+            folder: pPath ? path.basename(pPath) : '',
+            path: pPath,
+            nativeIds: Array.isArray(n.nativeIds) ? n.nativeIds : [],
+            sessionIds: Array.isArray(n.sessionIds) ? n.sessionIds : []
+          })
+        }
+        for (const p of projects) {
+          if (!p || p.state !== 'active' || !p.workspaceId || byWsId.has(p.workspaceId)) continue
+          const pPath = String(p.rootPath || '').trim()
+          const title = aliasOf(pPath) || String(p.title || (pPath ? path.basename(pPath) : p.workspaceId)).trim()
+          byWsId.set(p.workspaceId, {
+            workspaceId: p.workspaceId,
+            projectId: String(p.projectId || p.id || ''),
+            parentWorkspaceId: String(p.parentWorkspaceId || ''),
+            title,
+            folder: pPath ? path.basename(pPath) : '',
+            path: pPath,
+            nativeIds: [],
+            sessionIds: []
+          })
+        }
+
+        // 汇总各工作区近期已有会话（任务绑定会话 + 节点登记会话），供跨页桌宠「追入已有会话」选择
+        const sessionsByWorkspace = {}
+        const seenSess = {}
+        const pushSess = (wsId, sid, title, updatedAt) => {
+          const w = String(wsId || '').trim()
+          const s = String(sid || '').trim()
+          if (!w || !s) return
+          const key = `${w}::${s}`
+          if (seenSess[key]) return
+          seenSess[key] = 1
+          if (!sessionsByWorkspace[w]) sessionsByWorkspace[w] = []
+          sessionsByWorkspace[w].push({
+            sessionId: s,
+            title: String(title || s).trim().slice(0, 120),
+            updatedAt: Number(updatedAt || 0)
+          })
+        }
+        try {
+          const taskRows = db.prepare(`
+            SELECT t.title, t.assignment_session_id, t.updated_at, p.workspace_id
+            FROM tasks t
+            LEFT JOIN projects p ON p.project_id = t.project_id
+            WHERE t.deleted_at IS NULL AND t.assignment_session_id IS NOT NULL AND t.assignment_session_id <> ''
+            ORDER BY t.updated_at DESC
+            LIMIT 240
+          `).all()
+          for (const r of taskRows) {
+            pushSess(r.workspace_id, r.assignment_session_id, r.title, r.updated_at)
+          }
+        } catch { /* ignore */ }
+        for (const ws of byWsId.values()) {
+          for (const sid of (ws.sessionIds || [])) {
+            pushSess(ws.workspaceId, sid, sid, 0)
+          }
+          if (Array.isArray(sessionsByWorkspace[ws.workspaceId])) {
+            sessionsByWorkspace[ws.workspaceId].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
+            sessionsByWorkspace[ws.workspaceId] = sessionsByWorkspace[ws.workspaceId].slice(0, 40)
+          }
+        }
+
+        let rootDir = String(workspacesHome || '').trim()
+        if (!rootDir) {
+          try {
+            const cfgPath = path.join(dshHome(), 'dsh-agent-cockpit', 'config.json')
+            if (fs.existsSync(cfgPath)) {
+              const parsedCfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'))
+              if (parsedCfg && typeof parsedCfg.rootDir === 'string') rootDir = parsedCfg.rootDir.trim()
+            }
+          } catch { /* ignore */ }
+        }
+
+        sendJson(res, 200, {
+          ok: true,
+          workspaces: Array.from(byWsId.values()),
+          sessionsByWorkspace,
+          rootDir,
+          ingressModel: ingressModelInfo(db, ctx)
+        })
+        return
+      }
+
+      if (method === 'POST' && parts[0] === 'jarvis' && parts[1] === 'dispatch' && parts.length === 2) {
+        const body = await readJson(req)
+        const promptText = String(body.prompt || body.requirement || body.title || '').trim()
+        if (!promptText) throw new HubError('VALIDATION', 400, '任务内容不能为空')
+        const title = String(body.title || promptText.split(/\r?\n/)[0] || '新任务').trim().slice(0, 160)
+        const targetSessionId = String(body.targetSessionId || '').trim()
+        const scheduleAt = Number.isFinite(Number(body.scheduleAt)) && Number(body.scheduleAt) > now()
+          ? Number(body.scheduleAt)
+          : 0
+        const todoOnly = !scheduleAt && Boolean(body.todoOnly)
+
+        let createdWorkspace = null
+        let targetProjectId = ''
+        let resolvedWorkspaceId = String(body.workspaceId || '').trim()
+        let resolvedWorkspaceTitle = String(body.workspaceTitle || '').trim()
+
+        // 1. 若需要新建工作区
+        if (body.createWorkspace && typeof body.createWorkspace === 'object' && String(body.createWorkspace.path || '').trim()) {
+          if (typeof createWorkspace !== 'function') {
+            throw new HubError('WORKSPACE_CREATE_UNAVAILABLE', 503, '宿主新建工作区能力不可用')
+          }
+          const cw = await createWorkspace({
+            path: String(body.createWorkspace.path).trim(),
+            title: String(body.createWorkspace.title || '').trim(),
+            parentWorkspaceId: String(body.createWorkspace.parentWorkspaceId || '').trim()
+          })
+          if (!cw || !cw.ok || !cw.path) {
+            throw new HubError('WORKSPACE_CREATE_FAILED', 409, (cw && cw.error) || '新建工作区失败')
+          }
+          resolvedWorkspaceId = String(cw.workspaceId || '')
+          resolvedWorkspaceTitle = String(cw.title || body.createWorkspace.title || path.basename(cw.path))
+          targetProjectId = String(cw.projectId || '')
+          if (!targetProjectId && resolvedWorkspaceId) {
+            const p = registerProject(db, {
+              workspaceId: resolvedWorkspaceId,
+              rootPath: cw.path,
+              title: resolvedWorkspaceTitle,
+              parentWorkspaceId: body.createWorkspace.parentWorkspaceId || null,
+              memoriesRoot,
+              now: now()
+            })
+            targetProjectId = p.projectId
+          }
+          createdWorkspace = { ...cw, projectId: targetProjectId }
+        } else {
+          // 2. 解析已有工作区对应的 projectId（不存在时自动登记）
+          if (!resolvedWorkspaceId && !body.projectId) {
+            throw new HubError('VALIDATION', 400, '请先选择目标工作区')
+          }
+          const allProjects = listProjects(db)
+          let hit = allProjects.find((p) => p && ((p.projectId || p.id) === body.projectId || p.workspaceId === resolvedWorkspaceId))
+          if (!hit && workspaceManager && resolvedWorkspaceId) {
+            const row = await ensureWorkspaceRow(workspaceManager, resolvedWorkspaceId).catch(() => null)
+            const matchedNode = row || workspaceManager.rows().find((w) => {
+              if (!w) return false
+              if (w.workspace_id === resolvedWorkspaceId) return true
+              try { return JSON.parse(w.native_ids || '[]').includes(resolvedWorkspaceId) } catch { return false }
+            })
+            if (matchedNode) {
+              resolvedWorkspaceId = matchedNode.workspace_id
+              resolvedWorkspaceTitle = resolvedWorkspaceTitle || matchedNode.title || path.basename(matchedNode.path || '') || resolvedWorkspaceId
+              hit = allProjects.find((p) => p && p.workspaceId === resolvedWorkspaceId)
+              if (!hit && matchedNode.path) {
+                const reg = registerProject(db, {
+                  workspaceId: resolvedWorkspaceId,
+                  rootPath: matchedNode.path,
+                  title: resolvedWorkspaceTitle,
+                  parentWorkspaceId: matchedNode.parent_id || null,
+                  memoriesRoot,
+                  now: now()
+                })
+                targetProjectId = reg.projectId
+              }
+            }
+          }
+          if (hit) {
+            targetProjectId = hit.projectId || hit.id
+            resolvedWorkspaceId = hit.workspaceId || resolvedWorkspaceId
+            resolvedWorkspaceTitle = resolvedWorkspaceTitle || hit.title || resolvedWorkspaceId
+          }
+          if (!targetProjectId) {
+            throw new HubError('PROJECT_NOT_FOUND', 404, `未找到目标工作区项目：${resolvedWorkspaceId || body.projectId}`)
+          }
+        }
+
+        // 3. 追入已有会话模式
+        if (targetSessionId && !createdWorkspace) {
+          let boundTask = null
+          try {
+            const existingRow = db.prepare(`
+              SELECT t.task_id FROM tasks t
+              WHERE t.deleted_at IS NULL
+                AND t.state IN ('queued','running','waiting')
+                AND (t.assignment_session_id = ? OR EXISTS (
+                  SELECT 1 FROM assignments a WHERE a.task_id = t.task_id AND a.session_id = ?
+                ))
+              ORDER BY t.updated_at DESC LIMIT 1
+            `).get(targetSessionId, targetSessionId)
+            if (existingRow && existingRow.task_id) {
+              const appended = ledger.appendRequirement(db, {
+                taskId: existingRow.task_id,
+                text: promptText,
+                source: 'followup',
+                actor: 'jarvis-chat',
+                now: now()
+              })
+              boundTask = appended.task
+            }
+          } catch { /* fallback to creating bound task */ }
+
+          if (!boundTask) {
+            const created = ledger.createTask(db, {
+              projectId: targetProjectId,
+              title,
+              requirement: promptText,
+              source: 'followup',
+              channel: 'jarvis-chat',
+              enqueue: false,
+              sessionId: targetSessionId,
+              actor: 'jarvis-chat',
+              now: now()
+            })
+            boundTask = created.task
+            db.prepare('UPDATE tasks SET assignment_session_id = ?, updated_at = ? WHERE task_id = ?')
+              .run(targetSessionId, now(), boundTask.id)
+            boundTask.assignmentSessionId = targetSessionId
+          }
+          let delivery = null
+          try {
+            delivery = await deliverRequirement(db, ctx, {
+              taskId: boundTask.id,
+              text: promptText,
+              now: now()
+            })
+          } catch (error) {
+            delivery = { delivered: false, sessionId: targetSessionId, reason: String((error && error.message) || error) }
+          }
+          sendJson(res, 200, {
+            ok: true,
+            mode: 'append',
+            workspaceId: resolvedWorkspaceId,
+            workspaceTitle: resolvedWorkspaceTitle,
+            task: boundTask,
+            delivery
+          })
+          return
+        }
+
+        // 4. 新建会话落卡（支持立即启动 / 定时自动执行 / 仅落待办）
+        const isAcp = String(body.mode || '').trim().toLowerCase() === 'acp' || Boolean(String(body.acpAgent || '').trim())
+        const nonEmpty = (v) => {
+          const s = String(v || '').trim()
+          return s || undefined
+        }
+        const shouldLaunchNow = !scheduleAt && !todoOnly
+        const created = ledger.createTask(db, {
+          projectId: targetProjectId,
+          title,
+          requirement: promptText,
+          source: 'direct',
+          channel: 'jarvis-chat',
+          enqueue: shouldLaunchNow,
+          scheduleAt: scheduleAt || undefined,
+          mode: isAcp ? 'acp' : undefined,
+          acpAgent: isAcp ? nonEmpty(body.acpAgent) : undefined,
+          acpModel: isAcp ? nonEmpty(body.acpModel) : undefined,
+          acpEffort: isAcp ? nonEmpty(body.acpEffort) : undefined,
+          modelProvider: !isAcp ? nonEmpty(body.modelProvider) : undefined,
+          modelId: !isAcp ? nonEmpty(body.modelId) : undefined,
+          modelEffort: !isAcp ? nonEmpty(body.modelEffort) : undefined,
+          actor: 'jarvis-chat',
+          now: now()
+        })
+        let launch = null
+        if (shouldLaunchNow && launchTask && created.task && created.task.id) {
+          try {
+            const launched = await launchTask({ taskId: created.task.id, source: 'jarvis-chat' })
+            launch = launched && launched.ok
+              ? { ok: true, sessionId: launched.sessionId || '' }
+              : { ok: false, error: String((launched && launched.error) || '启动失败') }
+          } catch (error) {
+            launch = { ok: false, error: String((error && error.message) || error) }
+          }
+        }
+        sendJson(res, 201, {
+          ok: true,
+          mode: scheduleAt ? 'scheduled' : (todoOnly ? 'todo' : 'launch'),
+          workspaceId: resolvedWorkspaceId,
+          workspaceTitle: resolvedWorkspaceTitle,
+          task: created.task,
+          createdWorkspace,
+          launch
+        })
+        return
+      }
+
+      if (method === 'GET' && parts[0] === 'jarvis' && parts[1] === 'finance' && parts[2] === 'phone-check' && parts.length === 3) {
+        const st = await checkPhoneReadyForFinance({ wakeIfAsleep: url.searchParams.get('wake') !== '0' })
+        sendJson(res, 200, st)
+        return
+      }
+
+      if (method === 'POST' && parts[0] === 'jarvis' && parts[1] === 'finance' && parts[2] === 'sync' && parts.length === 3) {
+        const body = await readJson(req)
+        const runner = typeof syncFinance === 'function' ? syncFinance : syncAllFinanceSources
+        const result = await runner({
+          dbPath: financeDbPath,
+          csvFilePath: String((body && body.csvFilePath) || '').trim(),
+          pages: Number(body && body.pages) || 3,
+          syncAlipay: body?.syncAlipay !== false,
+          syncWechat: body?.syncWechat !== false,
+          syncCsv: body?.syncCsv !== false,
+          syncBalances: body?.syncBalances !== false,
+          requirePhoneUnlocked: Boolean(body && body.requirePhoneUnlocked),
+          syncToObsidian: Boolean(body && body.syncToObsidian)
+        })
+        const statusCode = result && result.ok ? 200 : (result && result.needsUnlock ? 409 : 500)
+        sendJson(res, statusCode, result || { ok: false, error: '账单同步失败' })
+        return
+      }
+
+      if (method === 'GET' && parts[0] === 'jarvis' && parts[1] === 'finance' && parts[2] === 'summary' && parts.length === 3) {
+        const fdb = openFinanceDb(financeDbPath)
+        try {
+          const summary = queryFinanceSummary(fdb, {
+            month: url.searchParams.get('month') || '',
+            category: url.searchParams.get('category') || '',
+            account: url.searchParams.get('account') || '',
+            direction: url.searchParams.get('direction') || '',
+            q: url.searchParams.get('q') || '',
+            recentLimit: intOrUndefined(url.searchParams.get('limit')) || 15
+          })
+          sendJson(res, 200, summary)
+        } finally {
+          fdb.close()
+        }
+        return
+      }
+
+      if (method === 'POST' && parts[0] === 'jarvis' && parts[1] === 'finance' && parts[2] === 'record' && parts.length === 3) {
+        const body = await readJson(req)
+        const fdb = openFinanceDb(financeDbPath)
+        try {
+          const dateStr = String((body && body.date) || '').trim()
+          let occMs = Date.now()
+          if (dateStr && /^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+            const parsed = Date.parse(`${dateStr}T12:00:00`)
+            if (Number.isFinite(parsed)) occMs = parsed
+          }
+          const ins = insertTransaction(fdb, {
+            direction: (body && body.direction) || 'expense',
+            amount: body && body.amount,
+            category: (body && body.category) || '',
+            title: (body && body.title) || '',
+            account: (body && body.account) || '微信',
+            targetAccount: (body && body.targetAccount) || '',
+            occurredAt: occMs,
+            source: 'manual',
+            note: (body && body.note) || '',
+            updateBalance: true
+          })
+          if (!ins.ok) {
+            sendJson(res, 400, ins)
+            return
+          }
+          const targetMonth = dateStr && /^\d{4}-\d{2}-\d{2}$/.test(dateStr) ? dateStr.slice(0, 7) : ''
+          const obsidian = body && body.syncToObsidian
+            ? exportFinanceMonthToObsidian(fdb, { month: targetMonth })
+            : null
+          const summary = queryFinanceSummary(fdb, { month: targetMonth, recentLimit: 100 })
+          sendJson(res, 200, { ...ins, summary, ...(obsidian ? { obsidian } : {}) })
+        } finally {
+          fdb.close()
+        }
+        return
+      }
+
+      if (method === 'DELETE' && parts[0] === 'jarvis' && parts[1] === 'finance' && parts[2] === 'transactions' && parts.length === 4) {
+        const txId = decodeURIComponent(parts[3] || '').trim()
+        const fdb = openFinanceDb(financeDbPath)
+        try {
+          const del = deleteTransaction(fdb, txId)
+          if (!del.ok) {
+            sendJson(res, 404, del)
+            return
+          }
+          const monthParam = url.searchParams.get('month') || ''
+          const syncObs = url.searchParams.get('syncToObsidian') === '1'
+          const obsidian = syncObs ? exportFinanceMonthToObsidian(fdb, { month: monthParam }) : null
+          const summary = queryFinanceSummary(fdb, { month: monthParam, recentLimit: 100 })
+          sendJson(res, 200, { ...del, summary, ...(obsidian ? { obsidian } : {}) })
+        } finally {
+          fdb.close()
+        }
+        return
+      }
+
+      if (method === 'PUT' && parts[0] === 'jarvis' && parts[1] === 'finance' && parts[2] === 'account' && parts.length === 3) {
+        const body = await readJson(req)
+        const fdb = openFinanceDb(financeDbPath)
+        try {
+          const upd = setAccountBalance(fdb, {
+            account: body && body.account,
+            balance: body && body.balance
+          })
+          sendJson(res, upd.ok ? 200 : 400, upd)
+        } finally {
+          fdb.close()
+        }
+        return
+      }
+
+      if (method === 'POST' && parts[0] === 'jarvis' && parts[1] === 'finance' && parts[2] === 'export-obsidian' && parts.length === 3) {
+        const body = await readJson(req)
+        const fdb = openFinanceDb(financeDbPath)
+        try {
+          const exp = exportFinanceMonthToObsidian(fdb, { month: String((body && body.month) || '').trim() })
+          sendJson(res, exp.ok ? 200 : 400, exp)
+        } finally {
+          fdb.close()
+        }
+        return
+      }
+
+      if (method === 'POST' && parts[0] === 'jarvis' && parts[1] === 'finance' && parts[2] === 'webhook' && parts.length === 3) {
+        const body = await readJson(req)
+        const fdb = openFinanceDb(financeDbPath)
+        try {
+          const row = fdb.prepare("SELECT value FROM sync_meta WHERE key = 'webhook_token'").get()
+          const expectedTok = row && row.value ? String(row.value) : ''
+          const givenTok = String(req.headers['x-dsh-finance-token'] || (body && body.token) || '').trim()
+          if (expectedTok && givenTok !== expectedTok) {
+            sendJson(res, 401, { ok: false, error: 'Webhook Token 校验失败' })
+            return
+          }
+          const parsed = body && body.amount
+            ? {
+                direction: body.direction || 'expense',
+                amount: Number(body.amount),
+                account: body.account || 'alipay',
+                title: body.title || '动账通知',
+                category: body.category || ''
+              }
+            : parseNotificationWebhookText(body && (body.text || body.content || body.message), body && body.app)
+          if (!parsed) {
+            sendJson(res, 400, { ok: false, error: '未能从通知正文解析出有效金额' })
+            return
+          }
+          const minuteBucket = Math.floor(Date.now() / 60_000)
+          const ref = body && body.ref ? `webhook:${body.ref}` : `webhook:${minuteBucket}:${parsed.direction}:${parsed.amount}:${parsed.title.slice(0, 20)}`
+          const ins = insertTransaction(fdb, { ...parsed, source: 'webhook', sourceRef: ref, updateBalance: true })
+          sendJson(res, ins.ok ? 200 : 400, ins)
+        } finally {
+          fdb.close()
+        }
+        return
+      }
+
+      if (method === 'GET' && parts[0] === 'jarvis' && parts[1] === 'bili' && parts[2] === 'config' && parts.length === 3) {
+        const cfg = readBiliSocialConfig()
+        const status = await checkBiliAccountStatus()
+        const logs = readBiliCruiseLogs()
+        sendJson(res, 200, { ok: true, config: maskBiliSocialConfig(cfg), status, logs })
+        return
+      }
+
+      if ((method === 'PUT' || method === 'POST') && parts[0] === 'jarvis' && parts[1] === 'bili' && parts[2] === 'config' && parts.length === 3) {
+        const body = await readJson(req)
+        const saved = saveBiliSocialConfig(body || {})
+        const status = await checkBiliAccountStatus()
+        sendJson(res, 200, { ok: true, config: maskBiliSocialConfig(saved), status })
+        return
+      }
+
+      if (method === 'GET' && parts[0] === 'jarvis' && parts[1] === 'bili' && parts[2] === 'status' && parts.length === 3) {
+        const status = await checkBiliAccountStatus()
+        sendJson(res, 200, status)
+        return
+      }
+
+      if (method === 'GET' && parts[0] === 'jarvis' && parts[1] === 'bili' && parts[2] === 'logs' && parts.length === 3) {
+        sendJson(res, 200, { ok: true, logs: readBiliCruiseLogs() })
+        return
+      }
+
+      if (method === 'POST' && parts[0] === 'jarvis' && parts[1] === 'bili' && parts[2] === 'cruise' && parts.length === 3) {
+        const result = await runBiliCruiseOnce({ db, ctx, resolveRoute: resolveJarvisRoute, manual: true })
+        const status = await checkBiliAccountStatus()
+        const logs = readBiliCruiseLogs()
+        sendJson(res, result && result.ok ? 200 : (result && result.busy ? 409 : 400), { ...result, status, logs })
+        return
+      }
+
+      if (method === 'POST' && parts[0] === 'jarvis' && parts[1] === 'bili' && parts[2] === 'test-feed' && parts.length === 3) {
+        const body = await readJson(req)
+        const result = await fetchBiliFeed({
+          mode: String((body && body.mode) || ''),
+          limit: Number((body && body.limit) || 5),
+          keyword: String((body && body.keyword) || '')
+        })
+        sendJson(res, result && result.ok ? 200 : 400, result || { ok: false, error: '拉取失败' })
+        return
+      }
+
+      if (method === 'POST' && parts[0] === 'jarvis' && parts[1] === 'bili' && parts[2] === 'reset-usage' && parts.length === 3) {
+        const usage = resetBiliUsage()
+        sendJson(res, 200, { ok: true, usage })
+        return
+      }
+
+      if (method === 'GET' && parts[0] === 'jarvis' && parts[1] === 'mail' && parts[2] === 'config' && parts.length === 3) {
+        sendJson(res, 200, { ok: true, ...maskMailConfig(readMailConfig(mailConfigFile)) })
+        return
+      }
+
+      if ((method === 'PUT' || method === 'POST') && parts[0] === 'jarvis' && parts[1] === 'mail' && parts[2] === 'config' && parts.length === 3) {
+        const body = await readJson(req)
+        try {
+          const saved = upsertMailAccount(body || {}, mailConfigFile)
+          sendJson(res, 200, { ok: true, ...saved })
+        } catch (err) {
+          sendJson(res, 400, { ok: false, error: String((err && err.message) || err) })
+        }
+        return
+      }
+
+      if (method === 'POST' && parts[0] === 'jarvis' && parts[1] === 'mail' && parts[2] === 'test' && parts.length === 3) {
+        const body = await readJson(req)
+        const result = await testMailConnection({
+          accountId: String((body && body.accountId) || '').trim(),
+          configFile: mailConfigFile
+        })
+        sendJson(res, result.ok ? 200 : 400, result)
+        return
+      }
+
+      if (method === 'POST' && parts[0] === 'jarvis' && parts[1] === 'mail' && parts[2] === 'send' && parts.length === 3) {
+        const body = await readJson(req)
+        const sender = typeof sendEmail === 'function' ? sendEmail : executeSendEmail
+        const result = await sender({
+          to: String(body.to || '').trim(),
+          cc: String(body.cc || '').trim(),
+          subject: String(body.subject || '').trim(),
+          body: String(body.body || '').trim(),
+          account: String(body.account || '').trim(),
+          configFile: mailConfigFile
+        })
+        sendJson(res, result && result.ok ? 200 : 400, result || { ok: false, error: '邮件发送失败' })
+        return
+      }
+
+      if (method === 'POST' && parts[0] === 'jarvis' && parts[1] === 'wechat-send' && parts.length === 2) {
+        const body = await readJson(req)
+        const mode = String(body.mode || 'fill').trim().toLowerCase() === 'send' ? 'send' : 'fill'
+        const sender = typeof sendWechat === 'function' ? sendWechat : executePcWechatSend
+        const result = await sender({
+          recipient: String(body.recipient || '').trim(),
+          message: String(body.message || '').trim(),
+          mode
+        })
+        const status = result && result.ok ? 200 : (result && result.headerMismatch ? 409 : 400)
+        sendJson(res, status, result || { ok: false, error: '微信发送失败' })
+        return
+      }
+
+      if (method === 'POST' && parts[0] === 'jarvis' && parts[1] === 'chat' && parts.length === 2) {
+        const body = await readJson(req)
+        const result = await runJarvisChat({
+          db,
+          ctx,
+          messages: body.messages,
+          modelRoute: body.modelRoute || body.model || null,
+          workspaces: body.workspaces,
+          agents: body.agents,
+          nativeModels: body.nativeModels,
+          activeWorkspaceId: body.activeWorkspaceId || '',
+          memoriesRoot,
+          currentDraft: body.currentDraft || null,
+          persona: body.persona || null,
+          launchTask,
+          disabledTools: Array.isArray(body.disabledTools) ? body.disabledTools : [],
+          voiceMode: Boolean(body.voiceMode)
+        })
+        sendJson(res, 200, result)
+        return
+      }
+
       if (method === 'GET' && parts[0] === 'ingress' && parts[1] === 'history' && parts.length === 2) {
         sendJson(res, 200, { ok: true, history: listAttributionHistory(db, { limit: intOrUndefined(url.searchParams.get('limit')) }) })
         return
@@ -729,9 +1382,14 @@ export function createHttpHandler({
            * （界面上的模型/强度就是这个，中枢判定落卡走同一个设定）。
            * 都为空则跟随宿主默认模型 / 模型自己的默认档位。 */
           const savedRoute = getIngressModel(db) || {}
-          const modelProvider = String(body.modelProvider || savedRoute.provider || '').trim()
-          const modelId = String(body.modelId || savedRoute.model || '').trim()
-          const modelEffort = String(body.modelEffort || savedRoute.effort || '').trim()
+          const nonEmptyIngress = (v) => {
+            const s = String(v || '').trim()
+            return s || undefined
+          }
+          const ingressIsAcp = String(body.mode || '').trim().toLowerCase() === 'acp' || Boolean(nonEmptyIngress(body.acpAgent))
+          const modelProvider = !ingressIsAcp ? String(body.modelProvider || savedRoute.provider || '').trim() : ''
+          const modelId = !ingressIsAcp ? String(body.modelId || savedRoute.model || '').trim() : ''
+          const modelEffort = !ingressIsAcp ? String(body.modelEffort || savedRoute.effort || '').trim() : ''
           result = ingestRequirement(db, {
             text: body.text,
             source: body.source ?? body.channel ?? 'direct',
@@ -747,6 +1405,10 @@ export function createHttpHandler({
             enqueue: body.enqueue,
             sourceRef: body.sourceRef,
             idempotencyKey: body.idempotencyKey ?? req.headers['idempotency-key'],
+            mode: ingressIsAcp ? 'acp' : undefined,
+            acpAgent: ingressIsAcp ? nonEmptyIngress(body.acpAgent) : undefined,
+            acpModel: ingressIsAcp ? nonEmptyIngress(body.acpModel) : undefined,
+            acpEffort: ingressIsAcp ? nonEmptyIngress(body.acpEffort) : undefined,
             modelProvider: modelProvider || undefined,
             modelId: modelId || undefined,
             modelEffort: modelEffort || undefined,
@@ -956,12 +1618,24 @@ export function createHttpHandler({
             directDeliverSession = targetSessionId
           }
         }
+        const nonEmptyConfirm = (v) => {
+          const s = String(v || '').trim()
+          return s || undefined
+        }
+        const confirmIsAcp = String(body.mode || '').trim().toLowerCase() === 'acp' || Boolean(nonEmptyConfirm(body.acpAgent))
         const result = resolvePending(db, {
           id,
           action,
           projectId: resolvedProjectId,
           targetTaskId: resolvedTargetTaskId,
           intent: resolvedIntent,
+          mode: confirmIsAcp ? 'acp' : undefined,
+          acpAgent: confirmIsAcp ? nonEmptyConfirm(body.acpAgent) : undefined,
+          acpModel: confirmIsAcp ? nonEmptyConfirm(body.acpModel) : undefined,
+          acpEffort: confirmIsAcp ? nonEmptyConfirm(body.acpEffort) : undefined,
+          modelProvider: !confirmIsAcp ? nonEmptyConfirm(body.modelProvider) : undefined,
+          modelId: !confirmIsAcp ? nonEmptyConfirm(body.modelId) : undefined,
+          modelEffort: !confirmIsAcp ? nonEmptyConfirm(body.modelEffort) : undefined,
           note: body.note,
           now: now()
         })
@@ -993,9 +1667,10 @@ export function createHttpHandler({
           }
         }
         /* 新建卡的情况要立刻启动，和微信回编号确认保持一致。
-         * 若已直投到用户指定的已有会话（directDeliverSession），不再额外 launchTask 建重复会话。 */
+         * 若已直投到用户指定的已有会话（directDeliverSession），不再额外 launchTask 建重复会话。
+         * 若选择了 ACP 执行器（confirmIsAcp），交给前端 launchCard 走 /acp session/chat-bind，避免宿主原生启动抢占。 */
         const createdNew = result.task && !directDeliverSession && (!result.decision || result.decision.action !== 'append')
-        if (createdNew && body.deferLaunch === true) {
+        if (createdNew && (body.deferLaunch === true || confirmIsAcp)) {
           result.launch = { ok: false, deferred: true }
         } else if (createdNew && launchTask && result.task.id) {
           try {

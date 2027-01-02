@@ -1,5 +1,48 @@
 # 大脑页面 UI 更新 · 0.34.0
 
+## 1.0.98 中枢聊天模型接入全部 DSH 可用工具（原生多轮 Tool-Call 循环 + 工具徽标展示）
+
+- **全量加载 DSH 聊天可用工具（`packages/hub/lib/jarvis-chat.js`）**：通过 `ctx.tools.registrations.getAll()`（兼顾 PTC / Native 根注册表）收集当前宿主与插件已注册的全部可执行工具（仅排除 `run_code`/`cua_run_code`/`dsh_ntr__acp_tool_call` 等纯会话内部工具及未激活的 `when` 门禁工具），自动随请求透传至 `call.stream({ tools })` 并执行最多 6 轮原生 `tool-call` → `role: 'tool'` 循环；对不支持 tools 或 `reasoningEffort` 的模型自动优雅降级重试。
+- **工作区上下文透传与工具可视化**：前端发送对话自动透传当前选中工作区 `activeWorkspaceId`，供 `memory`、`hub_recent_tasks` 等工作区感知工具开箱即用；新增 `GET /dsh-super-hub/api/v1/jarvis/chat/tools`，对话标题栏展示已挂载工具总数（悬停看清单），每条回复气泡展示本轮实际调用的工具徽标。
+
+## 1.0.97 会话详情标题栏新增「修改标题」与「归档」按钮（归档带确认框）
+
+- **标题栏快捷操作**：在会话详情顶部「选择」按钮旁并排新增 **「修改标题」** 与 **「归档」** 按钮（窄栏自动换行不挤压标题），点击「修改标题」直接打开统一的 `openBrainSessionRename` 改名弹层。
+- **归档确认弹层（`renderBrainSessionArchiveConfirm`）**：点击「归档」弹出统一 `.dtb-brain-rename-layer` 确认框（展示对话标题、可恢复说明与运行中提醒，支持 Esc / 遮罩取消），确认后再调用 `archiveBrainSession` 执行归档，防止误操作。
+
+## 1.0.96 修复右键菜单在工作台重渲染时持续闪烁
+
+- **幂等化右键菜单与浮层弹簧进场**：修复 `bindPointMenuRef` 在组件每次重渲染时生成新回调导致重复触发 `positionAtPoint` + `springPop`（`opacity: 0→1` 闪烁）的问题，增加 `el.__dtbPointKey` 坐标幂等守卫与 `lib/ui-kit.mjs` 的 `dataset.floatingPopped` 单次进场标记，并同步覆盖中枢右键菜单（`.dtb-core-menu`）。
+
+## 1.0.95 方案 A：引入编译期统一 UI/动效工具包（Lucide 图标 + Motion 弹簧动效 + Floating UI 智能定位 + esbuild 压缩）
+
+- **零运行时依赖编译期打包（`lib/ui-kit.mjs` + `scripts/build-client.mjs`）**：引入 `esbuild`、`lucide`、`motion`、`@floating-ui/dom` 作为纯 `devDependencies`（用户侧仍保持 0 运行时依赖、无 `node_modules`），将 `ui-kit` Tree-shaking 打包并把最终 `client.js` 压缩缩减约 36%（3.42 MB → ~2.18 MB）。
+- **全站右键菜单与浮层智能防溢出（Floating UI + Motion）**：6 处 `.dtb-menu` 右键菜单全部接入 `positionAtPoint`（自动翻转与视口防裁切 + 弹簧弹出），贾维斯对话面板与中枢输入抽屉接入 `springPop` 弹簧进场；星舰驾驶员字幕气泡、9 人切换弹层与快捷对话条同步接入 `bindFloating` 自动防边缘溢出。
+- **统一科幻细线矢量图标（Lucide）**：替换贾维斯顶部语音入口、对话控制栏与星舰驾驶员右键控制条中的零散 Emoji 为统一 1.85px 细线 Lucide SVG 图标。
+
+## 1.0.94 双向语音 / 连续对话优先接入 `dsh-jarvis-tts` 已配置音色
+
+- **优先复用 `dsh-jarvis-tts` 当前音色（`POST /dsh-jarvis-tts/speak`）**：`speakJarvisReply` 与星舰驾驶员 `speakLocalText` 优先调用 `POST /dsh-jarvis-tts/speak`（不覆盖 `personaId`/`voice`，自动沿用用户在 `dsh-jarvis-tts` 设置的当前音色，如 Qwen3-TTS / GPT-SoVITS / IndexTTS2 / Edge）；未安装 `dsh-jarvis-tts` 时自动回退旧版 `/dsh-tts-api/speak`，两者皆不可用才回退浏览器原生语音；打断/切句时自动中止在途合成请求并释放 `blob:` URL。
+- **修复星舰驾驶员右键开启连续对话首轮 VAD 同步**：`window.__dshPilotBridge.toggleContinuous` 在启动 `startJarvisVoiceListening()` 前同步更新 `jarvisChatContinuousRef.current`，确保首轮即启用静音自动停录与连续倾听。
+
+## 1.0.93 贾维斯主界面中枢核心与全轨道语音呼吸联动特效
+
+- **中枢核心 60fps 语音响应（`JarvisCoreCanvas`）**：语音输入（倾听）、识别/思考与语音播报期间自动解除 30fps 节能节流，以共享 `Web Audio AnalyserNode` 实时采集麦克风 12 段频谱与 TTS 音频振幅（与星舰驾驶员 `packages/pilot` 共用 `window.__dshSharedAudioCtx` 与 `MediaElementAudioSourceNode`，无冲突；回退浏览器 `speechSynthesis` 时自动切换自然音节包络），驱动 3D 晶格球壳顶点呼吸胀缩、球心体积光晕、皮肤星芒与赤道 36 丝对称 3D 声纹冠。
+- **四层轨道相位级联呼吸与跨轨声波涟漪**：核内技能轨、一轨实时工具轨、二轨工作区轨（含外围对话星点与装饰符文星盘）随实时语音能量按相位依次径向呼吸胀缩与提亮；倾听态发射向心汇聚声波环（1.42R→0.82R），思考/识别态在核心外缘运行双反向 3D 聚焦扫描弧，播报态发射向外扩散的 3D 呼吸声波涟漪（0.84R→1.78R）并在掠过一轨/二轨时触发局部亮纹。
+- **顶部快捷按钮微光呼应**：贾维斯标题栏语音入口与对话面板「朗读中」按钮同步增加轻柔呼吸微光态（`.voice-listen` / `.voice-speak`）。
+
+## 1.0.92 新增全 DSH 右下角「星舰驾驶员」动态语音播报伙伴（净室 MIT 九轴渲染 + 双向语音联动）
+
+- **全界面常驻浮窗（`packages/pilot/`，`shell.overlay`）**：在 DSH 全界面右下角常驻可拖拽/可折叠的二次元星舰驾驶员，通过 `window.__dshPilotBridge` 深度对接 1.0.91 中枢「对话 / 双向语音」模式（一键说话/停录、连续对话、点击打断播报、展开中枢对话台、非工作台页面独立语音回退）。
+- **净室 MIT WebGL2 九轴渲染 + 音频口型同步**：原生 WebGL2 分层网格渲染（含 Stencil 裁切、9 向 4×4 `head9Axis` 自由形变、自然眨眼、鼠标视线追随与呆毛/发丝/鲸尾弹簧物理），为 `speakJarvisReply` 音频附加 `crossOrigin = 'anonymous'` 与 `Web Audio AnalyserNode` 实时口型同步（回退浏览器 TTS 时自动切换拟真音节包络）。
+- **按需本地缓存 9 位 AI 娘（合规零污染仓库）**：`lib/pilot-store.js` 与 `cockpit-http.js` 新增 `/pilot/catalog`、`/pilot/ensure`、`/pilot/assets/:id/*`，默认按需从 jsDelivr/GitHub 拉取缓存 DeepSeek 娘 / Gemini 娘 / Codex(GPT) 娘至 `<DSH_HOME>/agent-cockpit/pilots/`，其余 6 位点选即下并按中枢当前模型自动切换。
+
+## 1.0.91 中枢输入器新增「对话 / 双向语音」模式（直接思考回复 + 按需派活给指定工作区与 Agent 模型）
+
+- **新增后端 `POST /dsh-super-hub/api/v1/jarvis/chat`（`packages/hub/lib/jarvis-chat.js`）**：区分日常问答与派活任务——普通知识/方案/代码解读问题直接思考回复（`decision: "answer"`，不建卡不惊动 Agent）；需要操作本地项目或用户明确要求时通过多轮沟通对齐需求并产出白名单校验后的结构化派单草案（支持指定工作区、原生 DSH 或 ACP Agent/模型/强度），口头确认即可触发派发。
+- **中枢输入器双模式切换（直投 | 对话）**：保留原有「一句话直投归口」，新增「对话」模式气泡面板与可编辑「派单确认卡」（工作区/模式/Agent/模型/强度/正文均可微调，一键派发并启动，自动带入粘贴附件）；贾维斯顶部新增「🎙 语音对话」快捷入口。
+- **双向语音对话闭环**：复用 `/api/v1/speech/transcribe`（上行 STT）+ 新增静音自动停录 VAD 与自动发送 + 下行语音播报（优先 `/dsh-tts-api/speak` 复用已装 TTS 音色，未装时自动回退浏览器原生 `speechSynthesis`），支持「连续倾听」与「朗读中一键打断」。
+
 ## 1.0.90 会话详情「选择」列表支持右键菜单（改名 / 归档 / 建立追问）
 
 - **复用统一会话右键菜单**：在会话详情面板「选择」下拉列表的每一项（`.dtb-brain-session-pick-row`）绑定 `onContextMenu`，直接弹出与脑图/贾维斯一致的 `dtb-menu`（修改标题、归档对话、建立追问）。

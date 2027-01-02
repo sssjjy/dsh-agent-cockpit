@@ -45,6 +45,44 @@ window.__ModuleLoader__.load({
     var useCallback = React.useCallback
     var useMemo = React.useMemo
 
+    function getBoardUiKit() {
+      return (typeof window !== 'undefined' && window.__dshCockpitUiKit) ? window.__dshCockpitUiKit : null
+    }
+
+    function boardUiIcon(name, size, fallback) {
+      var kit = getBoardUiKit()
+      if (kit && typeof kit.icon === 'function') {
+        var el = kit.icon(React, name, { size: size || 13 })
+        if (el) return el
+      }
+      return fallback || null
+    }
+
+    function bindPointMenuRef(x, y) {
+      return function (el) {
+        if (!el) return
+        var key = String(x) + ',' + String(y)
+        if (el.__dtbPointKey === key) return
+        var isFirst = !el.__dtbPointKey
+        el.__dtbPointKey = key
+        var kit = getBoardUiKit()
+        if (kit && typeof kit.positionAtPoint === 'function') {
+          kit.positionAtPoint(x, y, el, { placement: 'bottom-start', offset: 4, padding: 10, animate: isFirst })
+        }
+      }
+    }
+
+    function bindSpringPopRef(opts) {
+      return function (el) {
+        if (!el || el.__dtbSpringDone) return
+        el.__dtbSpringDone = true
+        var kit = getBoardUiKit()
+        if (kit && typeof kit.springPop === 'function') {
+          kit.springPop(el, opts || { y: 8, scale: 0.96, stiffness: 460, damping: 30 })
+        }
+      }
+    }
+
     var STYLE_ID = 'dsh-my-taskboard-panel-css'
     /* 当前在屏那一份看板的判定入口（TaskBoard 渲染时挂上、卸载时摘掉）。
      * 快捷键监听器比组件活得久，判定走这里拿最新渲染闭包。 */
@@ -1428,10 +1466,10 @@ window.__ModuleLoader__.load({
     function readBrainSkin() { return BRAIN_SKIN_FIXED }
     function readBrainSphereUI() { return BRAIN_SPHERE_FIXED }
 
-    /* 工作站主题：divine = 圣光曜石金（默认），abyss = 暗黑深渊赤红，sakura = 粉樱星盘，frost = 冰雪浅蓝白。
+    /* 工作站主题：divine = 圣光曜石金（默认），abyss = 暗黑深渊赤红，sakura = 粉樱星盘，frost = 冰雪浅蓝白，violet = 粉紫星穹。
      * 只存显示偏好，不参与任何数据或布局逻辑。 */
     var BRAIN_THEME_KEY = 'dsh.my-taskboard.theme.v1'
-    function normalizeBrainTheme(value) { return value === 'abyss' ? 'abyss' : value === 'sakura' ? 'sakura' : value === 'frost' ? 'frost' : 'divine' }
+    function normalizeBrainTheme(value) { return value === 'abyss' ? 'abyss' : value === 'sakura' ? 'sakura' : value === 'frost' ? 'frost' : value === 'violet' ? 'violet' : 'divine' }
     function readBrainTheme() {
       try { return normalizeBrainTheme(localStorage.getItem(BRAIN_THEME_KEY)) }
       catch (error) { return 'divine' }
@@ -3121,6 +3159,20 @@ window.__ModuleLoader__.load({
       Object.keys(base).forEach(function (id) { colors[id] = frostTint(base[id]) })
       return colors
     }
+    function violetTint(color) {
+      var match = /hsl\(\s*(\d+(?:\.\d+)?)/.exec(String(color || ''))
+      var h = match ? Number(match[1]) : 302
+      var band = Math.round(((h % 360) / 360) * 14)
+      var hue = 288 + (band % 36)
+      var sat = 76 + ((band * 5) % 16)
+      var lit = 72 + ((band * 3) % 12)
+      return 'hsl(' + hue + ' ' + sat + '% ' + lit + '%)'
+    }
+    function violetBrainColors(layout) {
+      var base = brainWorkspaceColors(layout), colors = {}
+      Object.keys(base).forEach(function (id) { colors[id] = violetTint(base[id]) })
+      return colors
+    }
 
     function neuralLabel(text, budget) {
       var used = 0, result = '', chars = Array.from(String(text || ''))
@@ -3433,7 +3485,8 @@ window.__ModuleLoader__.load({
       divine:  { hex: '#e7cf9b', rgb: '231,207,155', hi: '#fff9e8', hiRgb: '255,249,232', lo: '#a6874e', loRgb: '166,135,78',  ringRgb: '226,198,142', coreHex: '#fff6dc', coreAlt: '#e7cf9b', text: '#fbf4e2' },
       abyss:   { hex: '#f04452', rgb: '240,68,82',   hi: '#ff969e', hiRgb: '255,150,158', lo: '#9b1c2c', loRgb: '155,28,44',   ringRgb: '220,66,82',   coreHex: '#ff5c6c', coreAlt: '#a855f7', text: '#fcecef' },
       sakura:  { hex: '#f3a6be', rgb: '243,166,190', hi: '#fff0f5', hiRgb: '255,240,245', lo: '#a85272', loRgb: '168,82,114',  ringRgb: '238,154,182', coreHex: '#ffe4ee', coreAlt: '#f3a6be', text: '#fdf0f4' },
-      frost:   { hex: '#8ed6ff', rgb: '142,214,255', hi: '#eef9ff', hiRgb: '238,249,255', lo: '#4896c8', loRgb: '72,150,200',  ringRgb: '124,202,248', coreHex: '#dff4ff', coreAlt: '#8ed6ff', text: '#f0f9ff' }
+      frost:   { hex: '#8ed6ff', rgb: '142,214,255', hi: '#eef9ff', hiRgb: '238,249,255', lo: '#4896c8', loRgb: '72,150,200',  ringRgb: '124,202,248', coreHex: '#dff4ff', coreAlt: '#8ed6ff', text: '#f0f9ff' },
+      violet:  { hex: '#e879f9', rgb: '232,121,249', hi: '#fae8ff', hiRgb: '250,232,255', lo: '#a855f7', loRgb: '168,85,247',  ringRgb: '236,118,224', coreHex: '#f5d0fe', coreAlt: '#f472b6', text: '#fdf4ff' }
     }
     function jarvisThemeOf(skin) {
       return JARVIS_THEMES[skin] || JARVIS_THEMES.stark
@@ -3441,8 +3494,8 @@ window.__ModuleLoader__.load({
 
     function renderBrainCrystal(x, y, radius, color, id, options) {
       options = options || {}
-      var r = Math.max(.5, radius - .4), core = !!options.core, divine = !!options.divine, abyss = !!options.abyss, sakura = !!options.sakura, frost = !!options.frost
-      var ornate = divine || abyss || sakura || frost
+      var r = Math.max(.5, radius - .4), core = !!options.core, divine = !!options.divine, abyss = !!options.abyss, sakura = !!options.sakura, frost = !!options.frost, violet = !!options.violet
+      var ornate = divine || abyss || sakura || frost || violet
       /* 贴纸风边框：工作区球只留一道 0.8px 墨线、不套外壁，运行弧贴着
        * 墨线内侧扫圈；中枢保留空心管——内外管壁夹纸色管腔，弧在腔里转。 */
       var wallOffset = 1.1
@@ -3450,16 +3503,16 @@ window.__ModuleLoader__.load({
         pointerEvents: 'none', 'aria-hidden': true, style: { '--sphere-color': color } },
         h('defs', {},
           h('radialGradient', { id: id + '-body', cx: '30%', cy: '23%', r: '86%' },
-            h('stop', { offset: '0%', stopColor: 'color-mix(in srgb,' + color + (frost ? ' 50%,#eef9ff)' : sakura ? ' 54%,#fff0f5)' : abyss ? ' 44%,#2e0b14)' : divine ? ' 54%,#fff7e2)' : ' 54%,#d4e9ed)'), stopOpacity: abyss ? .94 : ornate ? .92 : .9 }),
-            h('stop', { offset: '35%', stopColor: 'color-mix(in srgb,' + color + (frost ? ' 54%,#193954)' : sakura ? ' 56%,#451d2e)' : abyss ? ' 48%,#1e070e)' : divine ? ' 58%,#3d2f1a)' : ' 62%,#21435a)'), stopOpacity: abyss ? .90 : ornate ? .84 : .82 }),
-            h('stop', { offset: '72%', stopColor: 'color-mix(in srgb,' + color + (frost ? ' 22%,#081726)' : sakura ? ' 22%,#180910)' : abyss ? ' 18%,#080206)' : divine ? ' 20%,#120d07)' : ' 23%,#071c30)'), stopOpacity: abyss ? .96 : ornate ? .94 : .92 }),
-            h('stop', { offset: '100%', stopColor: 'color-mix(in srgb,' + color + (frost ? ' 48%,#122b42)' : sakura ? ' 46%,#301220)' : abyss ? ' 42%,#1a060b)' : divine ? ' 48%,#2b2011)' : ' 53%,#12364a)'), stopOpacity: abyss ? .92 : ornate ? .9 : .88 })),
+            h('stop', { offset: '0%', stopColor: 'color-mix(in srgb,' + color + (violet ? ' 52%,#fce7f3)' : frost ? ' 50%,#eef9ff)' : sakura ? ' 54%,#fff0f5)' : abyss ? ' 44%,#2e0b14)' : divine ? ' 54%,#fff7e2)' : ' 54%,#d4e9ed)'), stopOpacity: abyss ? .94 : ornate ? .92 : .9 }),
+            h('stop', { offset: '35%', stopColor: 'color-mix(in srgb,' + color + (violet ? ' 54%,#46154e)' : frost ? ' 54%,#193954)' : sakura ? ' 56%,#451d2e)' : abyss ? ' 48%,#1e070e)' : divine ? ' 58%,#3d2f1a)' : ' 62%,#21435a)'), stopOpacity: abyss ? .90 : ornate ? .84 : .82 }),
+            h('stop', { offset: '72%', stopColor: 'color-mix(in srgb,' + color + (violet ? ' 22%,#1b0724)' : frost ? ' 22%,#081726)' : sakura ? ' 22%,#180910)' : abyss ? ' 18%,#080206)' : divine ? ' 20%,#120d07)' : ' 23%,#071c30)'), stopOpacity: abyss ? .96 : ornate ? .94 : .92 }),
+            h('stop', { offset: '100%', stopColor: 'color-mix(in srgb,' + color + (violet ? ' 48%,#340f3e)' : frost ? ' 48%,#122b42)' : sakura ? ' 46%,#301220)' : abyss ? ' 42%,#1a060b)' : divine ? ' 48%,#2b2011)' : ' 53%,#12364a)'), stopOpacity: abyss ? .92 : ornate ? .9 : .88 })),
           h('radialGradient', { id: id + '-rim', cx: '43%', cy: '38%', r: '62%' },
             h('stop', { offset: '65%', stopColor: color, stopOpacity: 0 }),
             h('stop', { offset: '88%', stopColor: color, stopOpacity: ornate ? .15 : .09 }),
-            h('stop', { offset: '100%', stopColor: frost ? '#dff4ff' : sakura ? '#ffe4ee' : abyss ? '#ff8894' : divine ? '#fff6dc' : '#bfefff', stopOpacity: ornate ? .62 : .48 })),
+            h('stop', { offset: '100%', stopColor: violet ? '#f5d0fe' : frost ? '#dff4ff' : sakura ? '#ffe4ee' : abyss ? '#ff8894' : divine ? '#fff6dc' : '#bfefff', stopOpacity: ornate ? .62 : .48 })),
           h('radialGradient', { id: id + '-light' },
-            h('stop', { offset: '0%', stopColor: frost ? '#f2fbff' : sakura ? '#fff2f7' : abyss ? '#ffd6dc' : divine ? '#fff9e8' : '#b9f3ff', stopOpacity: ornate ? .82 : .7 }),
+            h('stop', { offset: '0%', stopColor: violet ? '#fff0fc' : frost ? '#f2fbff' : sakura ? '#fff2f7' : abyss ? '#ffd6dc' : divine ? '#fff9e8' : '#b9f3ff', stopOpacity: ornate ? .82 : .7 }),
             h('stop', { offset: '32%', stopColor: color, stopOpacity: ornate ? .54 : .48 }),
             h('stop', { offset: '100%', stopColor: color, stopOpacity: 0 })),
           h('clipPath', { id: id + '-clip' }, h('circle', { cx: x, cy: y, r: r }))),
@@ -3467,12 +3520,12 @@ window.__ModuleLoader__.load({
         core ? h('g', { clipPath: 'url(#' + id + '-clip)' },
           h('circle', { cx: x, cy: y, r: r * .78, fill: 'url(#' + id + '-light)', className: 'dtb-energy-interior' }),
           h('g', { className: 'dtb-energy-orbits', style: { transformOrigin: x + 'px ' + y + 'px' } },
-            h('ellipse', { cx: x, cy: y, rx: r * .79, ry: r * .33, transform: 'rotate(-32 ' + x + ' ' + y + ')', fill: 'none', stroke: frost ? '#bfe9ff' : sakura ? '#ffc4d8' : abyss ? '#ff5a68' : divine ? '#f5dca2' : '#a4edff', strokeWidth: r * .012, opacity: ornate ? .54 : .38 }),
-            h('ellipse', { cx: x, cy: y, rx: r * .73, ry: r * .42, transform: 'rotate(48 ' + x + ' ' + y + ')', fill: 'none', stroke: frost ? '#68bde8' : sakura ? '#d882a4' : abyss ? '#a855f7' : divine ? '#d4a95e' : '#a79cff', strokeWidth: r * .012, opacity: ornate ? .48 : .3 }))) : null,
+            h('ellipse', { cx: x, cy: y, rx: r * .79, ry: r * .33, transform: 'rotate(-32 ' + x + ' ' + y + ')', fill: 'none', stroke: violet ? '#f472b6' : frost ? '#bfe9ff' : sakura ? '#ffc4d8' : abyss ? '#ff5a68' : divine ? '#f5dca2' : '#a4edff', strokeWidth: r * .012, opacity: ornate ? .54 : .38 }),
+            h('ellipse', { cx: x, cy: y, rx: r * .73, ry: r * .42, transform: 'rotate(48 ' + x + ' ' + y + ')', fill: 'none', stroke: violet ? '#a855f7' : frost ? '#68bde8' : sakura ? '#d882a4' : abyss ? '#a855f7' : divine ? '#d4a95e' : '#a79cff', strokeWidth: r * .012, opacity: ornate ? .48 : .3 }))) : null,
         h('circle', { cx: x, cy: y, r: r, fill: 'url(#' + id + '-rim)', stroke: color, strokeWidth: r * .014, strokeOpacity: ornate ? .72 : .55, className: 'dtb-sphere-rim' }),
-        h('ellipse', { cx: x - r * .34, cy: y - r * .65, rx: r * .15, ry: r * .045, transform: 'rotate(-34 ' + (x - r * .34) + ' ' + (y - r * .65) + ')', fill: frost ? '#f2fbff' : sakura ? '#fff2f7' : abyss ? '#ffd0d6' : divine ? '#fff9e8' : '#e7f8ff', opacity: abyss ? .34 : ornate ? .48 : .38, className: 'dtb-sphere-highlight' }),
-        h('path', { d: 'M' + (x - r * .88) + ',' + (y - r * .13) + ' Q' + (x - r * .86) + ',' + (y - r * .61) + ' ' + (x - r * .57) + ',' + (y - r * .79), fill: 'none', stroke: frost ? '#c8eeff' : sakura ? '#ffd2e2' : abyss ? '#ff7c88' : divine ? '#fae8be' : '#c9f3ff', strokeWidth: r * .018, strokeLinecap: 'round', opacity: ornate ? .42 : .3 }),
-        options.selected ? h('circle', { cx: x, cy: y, r: r * 1.065, fill: 'none', stroke: frost ? '#eaf8ff' : sakura ? '#ffe8f0' : abyss ? '#ff96a0' : divine ? '#fff5d6' : '#ddf8ff', strokeWidth: r * .018, opacity: .9, className: 'dtb-sphere-selection' }) : null,
+        h('ellipse', { cx: x - r * .34, cy: y - r * .65, rx: r * .15, ry: r * .045, transform: 'rotate(-34 ' + (x - r * .34) + ' ' + (y - r * .65) + ')', fill: violet ? '#fff0fc' : frost ? '#f2fbff' : sakura ? '#fff2f7' : abyss ? '#ffd0d6' : divine ? '#fff9e8' : '#e7f8ff', opacity: abyss ? .34 : ornate ? .48 : .38, className: 'dtb-sphere-highlight' }),
+        h('path', { d: 'M' + (x - r * .88) + ',' + (y - r * .13) + ' Q' + (x - r * .86) + ',' + (y - r * .61) + ' ' + (x - r * .57) + ',' + (y - r * .79), fill: 'none', stroke: violet ? '#fbcfe8' : frost ? '#c8eeff' : sakura ? '#ffd2e2' : abyss ? '#ff7c88' : divine ? '#fae8be' : '#c9f3ff', strokeWidth: r * .018, strokeLinecap: 'round', opacity: ornate ? .42 : .3 }),
+        options.selected ? h('circle', { cx: x, cy: y, r: r * 1.065, fill: 'none', stroke: violet ? '#fae8ff' : frost ? '#eaf8ff' : sakura ? '#ffe8f0' : abyss ? '#ff96a0' : divine ? '#fff5d6' : '#ddf8ff', strokeWidth: r * .018, opacity: .9, className: 'dtb-sphere-selection' }) : null,
         options.running ? h('circle', { cx: x, cy: y, r: r * 1.025, fill: 'none', stroke: color, strokeWidth: r * .035, pathLength: 100, strokeDasharray: '18 82', strokeLinecap: 'round', className: 'dtb-sphere-run-arc' }) : null,
         core ? h('circle', { cx: x, cy: y, r: r, fill: 'none', strokeWidth: 1.4, className: 'dtb-sphere-border-core' }) : null,
         core ? h('circle', { cx: x, cy: y, r: r + wallOffset, fill: 'none', className: 'dtb-sphere-border-outer' }) : null,
@@ -3999,11 +4052,14 @@ window.__ModuleLoader__.load({
       '.dtb-brain-close{display:flex;align-items:center;justify-content:center;width:25px;height:25px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--brain-muted);font-size:19px;line-height:1;cursor:pointer}',
       '.dtb-brain-close:hover{border-color:var(--brain-line);background:color-mix(in srgb,var(--brain-accent) 10%,transparent);color:var(--brain-text)}',
       '.dtb-brain-side-title{white-space:normal;overflow-wrap:anywhere;font-size:13px;font-weight:600;line-height:19px;letter-spacing:.1px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}',
-      /* 标题行：「选择」按钮贴在标题右侧，切到同一工作区的其他对话。 */
-      '.dtb-brain-side-titlebar{display:flex;align-items:flex-start;gap:8px;flex:none}',
-      '.dtb-brain-side-titlebar .dtb-brain-side-title{flex:1;min-width:0}',
-      '.dtb-brain-side-switch{flex:none;height:22px;padding:0 9px;border:1px solid color-mix(in srgb,var(--brain-accent) 30%,transparent);border-radius:7px;background:color-mix(in srgb,var(--brain-accent) 10%,transparent);color:var(--brain-text);font:inherit;font-size:11px;line-height:20px;cursor:pointer}',
-      '.dtb-brain-side-switch:hover{background:color-mix(in srgb,var(--brain-accent) 20%,transparent)}',
+      /* 标题行：「选择 / 修改标题 / 归档」按钮贴在标题右侧，操作当前会话。 */
+      '.dtb-brain-side-titlebar{display:flex;align-items:flex-start;gap:8px;flex:none;flex-wrap:wrap}',
+      '.dtb-brain-side-titlebar .dtb-brain-side-title{flex:1 1 120px;min-width:0}',
+      '.dtb-brain-side-actions{display:inline-flex;align-items:center;gap:5px;flex:none;flex-wrap:wrap}',
+      '.dtb-brain-side-switch,.dtb-brain-side-act{flex:none;height:22px;padding:0 9px;border:1px solid color-mix(in srgb,var(--brain-accent) 30%,transparent);border-radius:7px;background:color-mix(in srgb,var(--brain-accent) 10%,transparent);color:var(--brain-text);font:inherit;font-size:11px;line-height:20px;cursor:pointer}',
+      '.dtb-brain-side-switch:hover:not(:disabled),.dtb-brain-side-act:hover:not(:disabled){background:color-mix(in srgb,var(--brain-accent) 20%,transparent)}',
+      '.dtb-brain-side-switch:disabled,.dtb-brain-side-act:disabled{opacity:.5;cursor:default}',
+      '.dtb-brain-side-act.danger:hover:not(:disabled){border-color:rgba(248,113,113,.62);background:rgba(239,68,68,.18);color:#fecaca}',
       '.dtb-brain-side-switch.on{border-color:color-mix(in srgb,var(--brain-accent) 58%,transparent);background:color-mix(in srgb,var(--brain-accent) 24%,transparent)}',
       /* 「选择」展开的同工作区对话清单：自己滚，不撑高面板。 */
       '.dtb-brain-session-pick{flex:none;display:flex;flex-direction:column;gap:2px;margin:8px 0 2px;padding:5px;max-height:min(190px,30vh);overflow-y:auto;overscroll-behavior:contain;border:1px solid color-mix(in srgb,var(--brain-accent) 18%,transparent);border-radius:9px;background:color-mix(in srgb,var(--brain-accent) 6%,transparent);scrollbar-width:thin;scrollbar-color:var(--brain-line) transparent}',
@@ -4944,8 +5000,9 @@ window.__ModuleLoader__.load({
       '.dtb-theme-app .dtb-experience .dtb-brain-alias-btn.danger{color:var(--dtb-danger)!important}',
       '.dtb-theme-app .dtb-experience :is(.dtb-exp-head,.dtb-exp-actions,.dtb-exp-keyrow) .dtb-brain-alias-btn:disabled{border-color:var(--dtb-ink-3)!important;background:var(--dtb-paper-deep)!important;color:var(--dtb-ink-3)!important;box-shadow:none!important;opacity:1!important}',
       '.dtb-theme-app .dtb-experience .dtb-brain-alias-btn:disabled{border-color:var(--dtb-ink-3)!important;background:var(--dtb-paper-deep)!important;color:var(--dtb-ink-3)!important;box-shadow:none!important;opacity:1!important;filter:none!important}',
-      '.dtb-theme-app .dtb-brain .dtb-brain-side-switch,.dtb-theme-app .dtb-brain .dtb-brain-replybox-fbtn{border:1.5px solid var(--dtb-ink)!important;background:var(--dtb-card)!important;color:var(--dtb-ink)!important;border-radius:9px!important}',
-      '.dtb-theme-app .dtb-brain .dtb-brain-side-switch:hover,.dtb-theme-app .dtb-brain .dtb-brain-replybox-fbtn:hover:not(:disabled){background:var(--dtb-paper-deep)!important}',
+      '.dtb-theme-app .dtb-brain .dtb-brain-side-switch,.dtb-theme-app .dtb-brain .dtb-brain-side-act,.dtb-theme-app .dtb-brain .dtb-brain-replybox-fbtn{border:1.5px solid var(--dtb-ink)!important;background:var(--dtb-card)!important;color:var(--dtb-ink)!important;border-radius:9px!important}',
+      '.dtb-theme-app .dtb-brain .dtb-brain-side-switch:hover:not(:disabled),.dtb-theme-app .dtb-brain .dtb-brain-side-act:hover:not(:disabled),.dtb-theme-app .dtb-brain .dtb-brain-replybox-fbtn:hover:not(:disabled){background:var(--dtb-paper-deep)!important}',
+      '.dtb-theme-app .dtb-brain .dtb-brain-side-act.danger:hover:not(:disabled){border-color:var(--dtb-danger)!important;color:var(--dtb-danger)!important;background:#fff1f2!important}',
       '.dtb-theme-app .dtb-brain .dtb-brain-side-switch.on{background:var(--dtb-accent-2)!important;color:#fff!important}',
       '.dtb-theme-app .dtb-brain .dtb-brain-side-src{border:1.5px solid var(--dtb-ink)!important;background:var(--dtb-paper)!important;border-radius:10px!important}',
       '.dtb-theme-app .dtb-brain .dtb-brain-cards .dtb-brain-cards-add{border:1.5px dashed var(--dtb-ink)!important;background:var(--dtb-tint-teal)!important;color:var(--dtb-link)!important;border-radius:10px!important}',
@@ -5204,7 +5261,7 @@ window.__ModuleLoader__.load({
       '.dtb-theme-app .dtb-brain .dtb-brain-chain .dtb-gd-step.on .dtb-gd-steptag{background:var(--dtb-card)!important}',
       '.dtb-theme-app .dtb-brain .dtb-brain-chain .dtb-gd-steptext{color:var(--dtb-ink)!important;font-size:11.5px!important;line-height:16px!important}',
       '.dtb-theme-app .dtb-brain .dtb-brain-side-meta{border-bottom:0!important}',
-      '.dtb-theme-app .dtb-brain .dtb-brain-side-switch{font-family:var(--dtb-font-display)!important;font-weight:800!important;border-width:2px!important;box-shadow:2px 2px 0 var(--dtb-ink)!important}',
+      '.dtb-theme-app .dtb-brain .dtb-brain-side-switch,.dtb-theme-app .dtb-brain .dtb-brain-side-act{font-family:var(--dtb-font-display)!important;font-weight:800!important;border-width:2px!important;box-shadow:2px 2px 0 var(--dtb-ink)!important}',
       '.dtb-theme-app .dtb-brain .dtb-brain-side-meta-item{color:var(--dtb-ink-2)!important}',
       '.dtb-theme-app .dtb-brain .dtb-brain-side-meta-value{color:var(--dtb-ink)!important;font-weight:700!important}',
       /* 回复正文的 markdown：标题/加粗/表格/代码块也按贴纸卡片走 */
@@ -5430,8 +5487,8 @@ window.__ModuleLoader__.load({
       'html:not([data-dtb-skin="app"]) .dtb-brain .dtb-brain-replybox .dtb-md-codeblock{border-color:rgba(208,238,255,.14);border-radius:10px}',
       'html:not([data-dtb-skin="app"]) .dtb-brain .dtb-brain-tabs{border-color:rgba(212,240,255,.18);border-radius:14px}',
       'html:not([data-dtb-skin="app"]) .dtb-brain .dtb-tab-badge{border:1.5px solid rgba(8,20,32,.82)}',
-      /* 画布设置面板与主题设置页内嵌主题四选一（圣光 / 暗黑 / 粉樱 / 冰雪） */
-      '.dtb-brain-theme-seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}',
+      /* 画布设置面板与主题设置页内嵌主题五选一（圣光 / 暗黑 / 粉樱 / 冰雪 / 粉紫） */
+      '.dtb-brain-theme-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}',
       '.dtb-brain-theme-pill{padding:5px 4px;border-radius:8px;border:1px solid var(--brain-line,rgba(200,234,250,.22));background:rgba(255,255,255,.04);color:var(--brain-muted,rgba(214,234,248,.8));font:inherit;font-size:10.5px;line-height:14px;cursor:pointer;text-align:center;white-space:nowrap;transition:border-color .14s ease,background .14s ease,color .14s ease,box-shadow .14s ease}',
       '.dtb-brain-theme-pill:hover{border-color:color-mix(in srgb,var(--brain-accent,#38bdf8) 54%,transparent);color:var(--brain-text,#f0f9ff);background:color-mix(in srgb,var(--brain-accent,#38bdf8) 12%,transparent)}',
       '.dtb-brain-theme-pill.on{border-color:color-mix(in srgb,var(--brain-accent,#38bdf8) 76%,transparent);background:color-mix(in srgb,var(--brain-accent,#38bdf8) 22%,transparent);color:var(--brain-text,#fff);font-weight:600}',
@@ -5439,6 +5496,7 @@ window.__ModuleLoader__.load({
       '.dtb-brain-theme-pill.abyss.on,.dtb-brain-theme-pill.abyss:hover{border-color:rgba(255,104,118,.84);background:rgba(240,68,82,.22);color:#ffe8ec;box-shadow:0 0 10px rgba(240,68,82,.22)}',
       '.dtb-brain-theme-pill.sakura.on,.dtb-brain-theme-pill.sakura:hover{border-color:rgba(255,198,218,.88);background:rgba(243,166,190,.24);color:#fff2f7;box-shadow:0 0 10px rgba(243,166,190,.26)}',
       '.dtb-brain-theme-pill.frost.on,.dtb-brain-theme-pill.frost:hover{border-color:rgba(206,240,255,.90);background:rgba(142,214,255,.24);color:#f2fbff;box-shadow:0 0 10px rgba(142,214,255,.28)}',
+      '.dtb-brain-theme-pill.violet.on,.dtb-brain-theme-pill.violet:hover{border-color:rgba(248,180,255,.92);background:linear-gradient(135deg,rgba(244,114,182,.26),rgba(192,132,252,.26));color:#fff2fe;box-shadow:0 0 11px rgba(232,121,249,.36)}',
       '.dtb-theme-app .dtb-brain-theme-pill{border:1.5px solid var(--dtb-ink,#1D1B3A)!important;background:var(--dtb-card,#fff)!important;color:var(--dtb-ink-2,#5D5A82)!important;border-radius:10px!important;font-weight:700}',
       '.dtb-theme-app .dtb-brain-theme-pill:hover{background:var(--dtb-paper-deep,#FFEFD8)!important;color:var(--dtb-ink,#1D1B3A)!important}',
       '.dtb-theme-app .dtb-brain-theme-pill.on{background:var(--dtb-accent,#FF6A3D)!important;color:var(--dtb-ink,#1D1B3A)!important;box-shadow:2px 2px 0 var(--dtb-ink,#1D1B3A)!important}',
@@ -6133,6 +6191,176 @@ window.__ModuleLoader__.load({
       'html[data-dtb-skin="frost"] :is(.dshm-tabPanel,.dshm-panel) .dshm-tag{background:rgba(142,214,255,.12)!important;border:1px solid rgba(142,214,255,.32)!important;color:#e4f5ff!important}',
       'html[data-dtb-skin="frost"] :is(.dshm-tabPanel,.dshm-panel) .dshm-tag[data-on="true"]{background:rgba(142,214,255,.30)!important;border-color:rgba(220,245,255,.82)!important;color:#f5fcff!important}',
       'html[data-dtb-skin="frost"] :is(.dshm-tabPanel,.dshm-panel) .dshm-markdown a{color:#a8e2ff!important}',
+      /* ── 主题：粉紫工作台（.dtb-theme-violet）· 深曜粉紫毛玻璃 + 电光粉紫细线 + 霓虹玫粉星晕 ── */
+      '.dtb-theme-violet{color-scheme:dark;--dtb-violet:#e879f9;--dtb-violet-hi:#fdf4ff;--dtb-violet-glow:#f472b6;--dtb-astral:#110518;--dtb-astral-2:#1d0926;--dsw-alias-bg-base:#110518;--dsw-alias-bg-layer-1:#1d0926;--dsw-alias-bg-layer-2:#2c1039;--dsw-alias-label-primary:#fdf4ff;--dsw-alias-label-secondary:#f2c9f7;--dsw-alias-label-tertiary:#c58fd0;--dsw-alias-border-l3:rgba(232,121,249,.28);--dsw-alias-border-l4:rgba(232,121,249,.48);--dsw-alias-interactive-bg-hover:rgba(232,121,249,.15);--dsw-alias-state-business-primary:#e879f9;--dsw-alias-state-error-primary:#fb7185;--dsw-alias-state-warning-primary:#f472b6;background:radial-gradient(ellipse 62% 52% at 24% 72%,rgba(244,114,182,.14),transparent 62%),radial-gradient(ellipse 50% 42% at 80% 18%,rgba(168,85,247,.14),transparent 58%),linear-gradient(180deg,#180720 0%,#0e0415 56%,#06020a 100%)!important;color:#fdf4ff!important}',
+      '.dtb-theme-violet select option{background:#1d0926;color:#fdf4ff}',
+      '.dtb-theme-violet:has(.dtb-brain.dtb-bg-transparent){background:transparent!important}',
+      '.dtb-theme-violet .dtb-brain{--brain-bg:#110518;--brain-text:#fdf4ff;--brain-muted:rgba(242,201,247,.84);--brain-accent:#e879f9;--brain-line:rgba(232,121,249,.34);--brain-panel:rgba(29,9,38,.86);--dtb-glass-tint:rgba(22,8,30,.46);--dtb-glass-sheen:linear-gradient(165deg,rgba(252,216,255,.11),rgba(244,114,182,.045) 46%,rgba(12,3,18,.16));--dtb-glass-edge:rgba(232,121,249,.34);--dtb-glass-edge-top:rgba(252,216,255,.58);--dtb-glass-edge-left:rgba(244,114,182,.36);--dtb-glass-edge-right:rgba(192,132,252,.30);--dtb-glass-edge-bottom:rgba(168,85,247,.26);--dtb-glass-glow:0 18px 46px rgba(0,0,0,.50),0 2px 8px rgba(0,0,0,.24),0 0 28px rgba(232,121,249,.14),inset 0 1px 0 rgba(254,224,255,.22),inset 0 -1px 0 rgba(232,121,249,.11);--dtb-glass-blur:blur(20px) saturate(126%);--dtb-glass-dense-tint:rgba(22,8,30,.78);--dtb-glass-dense-blur:blur(20px) saturate(126%);border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;color:var(--brain-text)}',
+      '.dtb-theme-violet .dtb-brain:is(.dtb-bg-transparent,.dtb-jv-bg-sync){--brain-bg:rgba(17,5,24,.80);--brain-panel:rgba(28,10,38,.28);--dtb-glass-tint:rgba(20,7,28,.14);--dtb-glass-sheen:linear-gradient(165deg,rgba(252,216,255,.08),rgba(255,255,255,.01) 44%,rgba(14,4,22,.06));--dtb-glass-dense-tint:rgba(22,8,30,.34)}',
+      '.dtb-theme-violet .dtb-brain:not(.dtb-bg-transparent) .dtb-brain-skin-layer{background:radial-gradient(ellipse 68% 62% at 50% 50%,rgba(232,121,249,.13),rgba(28,10,38,.48) 54%,rgba(9,3,14,.94) 100%)!important;border:1px solid rgba(232,121,249,.24);box-shadow:inset 0 0 46px rgba(0,0,0,.56)}',
+      '.dtb-theme-violet .dtb-brain:not(.dtb-bg-transparent) .dtb-brain-skin-layer:before{background-image:radial-gradient(circle at 19px 15px,rgba(252,216,255,.48) .65px,transparent 1px),radial-gradient(circle at 59px 43px,rgba(244,114,182,.38) .55px,transparent .95px)!important;background-size:53px 47px,107px 89px!important;opacity:.48!important}',
+      'html[data-dtb-skin="violet"] .dtb-brain :is(.dtb-brain-side,.dtb-brain-side-session,.dtb-brain-replybox,.dtb-brain-replybox-body,.dtb-brain-replybox-prompt,.dtb-brain-replybox-steps,.dtb-brain-cards,.dtb-experience,.dtb-exp-keylist,.dtb-brain-session-pick,.dtb-brain-task-ws-tree,.dtb-brain-follow-input,.dtb-brain-follow-files,.dtb-md-pre,.dtb-md-tablewrap){scrollbar-color:rgba(232,121,249,.40) transparent}',
+      'html[data-dtb-skin="violet"] .dtb-brain :is(.dtb-brain-side,.dtb-brain-side-session,.dtb-brain-replybox,.dtb-brain-replybox-body,.dtb-brain-replybox-prompt,.dtb-brain-replybox-steps,.dtb-brain-cards,.dtb-experience,.dtb-exp-keylist,.dtb-brain-session-pick,.dtb-brain-task-ws-tree,.dtb-brain-follow-input,.dtb-brain-follow-files,.dtb-md-pre,.dtb-md-tablewrap)::-webkit-scrollbar-thumb{background:rgba(232,121,249,.36);background-clip:padding-box}',
+      'html[data-dtb-skin="violet"] .dtb-brain :is(.dtb-brain-side,.dtb-brain-side-session,.dtb-brain-replybox,.dtb-brain-replybox-body,.dtb-brain-replybox-prompt,.dtb-brain-replybox-steps,.dtb-brain-cards,.dtb-experience,.dtb-exp-keylist,.dtb-brain-session-pick,.dtb-brain-task-ws-tree,.dtb-brain-follow-input,.dtb-brain-follow-files,.dtb-md-pre,.dtb-md-tablewrap)::-webkit-scrollbar-thumb:hover{background:rgba(248,186,255,.76);background-clip:padding-box}',
+      'html[data-dtb-skin="violet"] .dtb-brain .dtb-brain-side,html[data-dtb-skin="violet"] .dtb-brain .dtb-brain-replybox{background:var(--dtb-glass-sheen)!important;background-color:var(--dtb-glass-tint)!important;backdrop-filter:var(--dtb-glass-blur)!important;-webkit-backdrop-filter:var(--dtb-glass-blur)!important;border:1px solid rgba(232,121,249,.34)!important;border-top-color:rgba(252,216,255,.58)!important;border-left-color:rgba(244,114,182,.36)!important;border-right-color:rgba(192,132,252,.30)!important;border-bottom-color:rgba(168,85,247,.26)!important;border-radius:14px!important;box-shadow:var(--dtb-glass-glow)!important;color:#fdf4ff!important;text-shadow:0 1px 2px rgba(0,0,0,.52)!important}',
+      'html[data-dtb-skin="violet"] .dtb-brain :is(.dtb-brain-side-kicker,.dtb-brain-replybox-title){color:#f5b8ff!important;letter-spacing:.06em;text-shadow:0 1px 3px rgba(0,0,0,.60)}',
+      'html[data-dtb-skin="violet"] .dtb-brain .dtb-brain-side-name{color:#fff5fe!important}',
+      'html[data-dtb-skin="violet"] .dtb-brain :is(.dtb-brain-side-label,.dtb-brain-side-path,.dtb-brain-side-note){color:rgba(242,201,247,.84)!important}',
+      'html[data-dtb-skin="violet"] .dtb-brain :is(.dtb-brain-side-block,.dtb-brain-replybox-block){border-top-color:rgba(232,121,249,.20)!important}',
+      'html[data-dtb-skin="violet"] .dtb-brain .dtb-brain-replybox-head{border-bottom-color:rgba(232,121,249,.22)!important}',
+      'html[data-dtb-skin="violet"] .dtb-brain :is(.dtb-brain-close,.dtb-brain-replybox-fbtn,.dtb-brain-replybox-open,.dtb-brain-side-open){border-color:rgba(232,121,249,.40)!important;background:rgba(232,121,249,.13)!important;color:#f8d4ff!important}',
+      'html[data-dtb-skin="violet"] .dtb-brain :is(.dtb-brain-close,.dtb-brain-replybox-fbtn,.dtb-brain-replybox-open,.dtb-brain-side-open):hover:not(:disabled){border-color:rgba(252,216,255,.82)!important;background:rgba(232,121,249,.28)!important;color:#fff!important}',
+      'html[data-dtb-skin="violet"] .dtb-brain .dtb-brain-chain .dtb-gd-step{color:#fae4ff;border-left:2px solid transparent}',
+      'html[data-dtb-skin="violet"] .dtb-brain .dtb-brain-chain .dtb-gd-step:hover{background:rgba(232,121,249,.13);border-left-color:rgba(244,158,236,.68)}',
+      'html[data-dtb-skin="violet"] .dtb-brain .dtb-brain-chain .dtb-gd-step.on{border-left:2px solid #f472b6;background:linear-gradient(90deg,rgba(244,114,182,.26),rgba(192,132,252,.12));color:#fff5fe}',
+      'html[data-dtb-skin="violet"] .dtb-brain .dtb-gd-steptag{color:rgba(242,201,247,.78)}',
+      'html[data-dtb-skin="violet"] .dtb-brain .dtb-brain-replybox-prompt{border:1px solid rgba(232,121,249,.26)!important;border-left:2.5px solid rgba(244,114,182,.86)!important;border-radius:9px!important;background:rgba(232,121,249,.11)!important;color:#fdf4ff!important}',
+      'html[data-dtb-skin="violet"] .dtb-brain .dtb-brain-replybox :is(h1,h2,h3,h4,strong,.dtb-md-h){color:#fff5fe}',
+      'html[data-dtb-skin="violet"] .dtb-brain .dtb-brain-replybox :is(a,.dtb-md-link){color:#f49ce0;border-bottom-color:rgba(244,156,224,.48)}',
+      'html[data-dtb-skin="violet"] .dtb-brain .dtb-brain-replybox :is(a,.dtb-md-link):hover{color:#fde2ff}',
+      'html[data-dtb-skin="violet"] .dtb-brain .dtb-brain-replybox :is(code,.dtb-md-code){background:rgba(232,121,249,.16)!important;border:1px solid rgba(232,121,249,.28);color:#f8d4ff!important}',
+      'html[data-dtb-skin="violet"] .dtb-brain .dtb-brain-replybox :is(.dtb-md-codeblock,.dtb-md-pre){background:rgba(14,4,20,.82)!important;border-color:rgba(232,121,249,.30)!important;border-radius:10px;color:#fce8ff}',
+      'html[data-dtb-skin="violet"] .dtb-brain .dtb-brain-replybox .dtb-md-codehead{background:rgba(232,121,249,.13)!important;border-bottom-color:rgba(232,121,249,.24)!important}',
+      'html[data-dtb-skin="violet"] .dtb-brain .dtb-brain-replybox .dtb-md-copy{border-color:rgba(232,121,249,.36)!important;color:#f2c9f7!important}',
+      'html[data-dtb-skin="violet"] .dtb-brain .dtb-brain-replybox .dtb-md-copy:hover{border-color:#f5b8ff!important;color:#fff5fe!important}',
+      'html[data-dtb-skin="violet"] .dtb-brain .dtb-brain-replybox .dtb-md-codeblock code,html[data-dtb-skin="violet"] .dtb-brain .dtb-brain-replybox pre code{background:transparent!important;border:0!important;color:inherit!important}',
+      'html[data-dtb-skin="violet"] .dtb-brain .dtb-brain-replybox :is(blockquote,.dtb-md-quote){border-left:2.5px solid rgba(244,114,182,.78)!important;background:rgba(232,121,249,.10);border-radius:0 8px 8px 0;padding:6px 12px;color:rgba(250,224,254,.92)!important}',
+      'html[data-dtb-skin="violet"] .dtb-brain .dtb-brain-replybox .dtb-md-tablewrap{border-color:rgba(232,121,249,.28)!important;background:rgba(14,4,20,.48)}',
+      'html[data-dtb-skin="violet"] .dtb-brain .dtb-brain-replybox :is(table,.dtb-md-table){border-color:rgba(232,121,249,.26)!important}',
+      'html[data-dtb-skin="violet"] .dtb-brain .dtb-brain-replybox :is(th,.dtb-md-table th){background:rgba(232,121,249,.18)!important;color:#fff0fe!important;border-color:rgba(232,121,249,.26)!important}',
+      'html[data-dtb-skin="violet"] .dtb-brain .dtb-brain-replybox :is(td,.dtb-md-table td){border-color:rgba(232,121,249,.18)!important}',
+      'html[data-dtb-skin="violet"] .dtb-brain .dtb-brain-replybox .dtb-md-table tbody tr:nth-child(even){background:rgba(232,121,249,.055)}',
+      'html[data-dtb-skin="violet"] .dtb-brain .dtb-brain-replybox :is(hr,.dtb-md-hr){border-color:rgba(232,121,249,.26);background:rgba(232,121,249,.26)}',
+      'html[data-dtb-skin="violet"] .dtb-brain :is(.dtb-neural-search,.dtb-neural-search-toggle,.dtb-brain-focustrigger,.dtb-brain-focusreset,.dtb-brain-todaytrigger){border:1px solid rgba(232,121,249,.38)!important;background:rgba(29,9,38,.80)!important;color:#fae4ff!important;backdrop-filter:blur(14px) saturate(1.2)!important;-webkit-backdrop-filter:blur(14px) saturate(1.2)!important;box-shadow:0 6px 18px rgba(0,0,0,.38),inset 0 1px 0 rgba(252,216,255,.18)!important}',
+      'html[data-dtb-skin="violet"] .dtb-brain :is(.dtb-neural-search-toggle,.dtb-brain-focustrigger,.dtb-brain-focusreset,.dtb-brain-todaytrigger):hover{border-color:rgba(250,196,255,.78)!important;background:rgba(46,15,60,.88)!important;color:#fff!important}',
+      'html[data-dtb-skin="violet"] .dtb-brain .dtb-neural-search:focus-within{border-color:rgba(244,158,236,.88)!important;box-shadow:0 8px 22px rgba(0,0,0,.42),0 0 0 2px rgba(232,121,249,.26),inset 0 1px 0 rgba(252,216,255,.24)!important}',
+      'html[data-dtb-skin="violet"] .dtb-brain .dtb-neural-search input{color:#fdf4ff}',
+      'html[data-dtb-skin="violet"] .dtb-brain .dtb-neural-search input::placeholder{color:rgba(242,201,247,.54)}',
+      'html[data-dtb-skin="violet"] .dtb-brain .dtb-brain-focustrigger.on{border-color:rgba(248,186,255,.82)!important;background:rgba(232,121,249,.26)!important;color:#fff5fe!important}',
+      'html[data-dtb-skin="violet"] .dtb-brain .dtb-brain-todaytrigger.on{border-color:rgba(244,142,212,.84)!important;background:rgba(244,114,182,.26)!important;color:#fdf4ff!important}',
+      '.dtb-theme-violet .dtb-brain-focusbar,.dtb-jarvis-backdrop.theme-violet .dtb-brain-focusbar{border:1px solid rgba(232,121,249,.44)!important;border-top-color:rgba(252,216,255,.62)!important;background:linear-gradient(180deg,rgba(32,10,44,.96),rgba(15,5,22,.97))!important;box-shadow:0 18px 46px rgba(0,0,0,.68),inset 0 1px 0 rgba(252,216,255,.18)!important;color:#fdf4ff!important}',
+      '.dtb-theme-violet .dtb-brain-focushead,.dtb-jarvis-backdrop.theme-violet .dtb-brain-focushead{border:1px solid rgba(232,121,249,.40)!important;background:rgba(15,5,22,.86)!important}',
+      '.dtb-theme-violet .dtb-brain-focushead:focus-within,.dtb-jarvis-backdrop.theme-violet .dtb-brain-focushead:focus-within{border-color:#f472b6!important;box-shadow:0 0 0 2px rgba(232,121,249,.26)!important}',
+      '.dtb-theme-violet .dtb-brain-focussearch-icon,.dtb-jarvis-backdrop.theme-violet .dtb-brain-focussearch-icon{color:#d88ee6!important}',
+      '.dtb-theme-violet .dtb-brain-focussearch,.dtb-jarvis-backdrop.theme-violet .dtb-brain-focussearch{color:#fdf4ff!important}',
+      '.dtb-theme-violet .dtb-brain-focussearch::placeholder,.dtb-jarvis-backdrop.theme-violet .dtb-brain-focussearch::placeholder{color:rgba(242,201,247,.54)!important}',
+      '.dtb-theme-violet .dtb-brain-focussearch-clear,.dtb-jarvis-backdrop.theme-violet .dtb-brain-focussearch-clear{background:rgba(232,121,249,.20)!important;color:#f8d4ff!important}',
+      '.dtb-theme-violet .dtb-brain-focussearch-clear:hover,.dtb-jarvis-backdrop.theme-violet .dtb-brain-focussearch-clear:hover{background:rgba(232,121,249,.36)!important;color:#fff!important}',
+      '.dtb-theme-violet .dtb-brain-focuscrumb,.dtb-jarvis-backdrop.theme-violet .dtb-brain-focuscrumb{border-bottom-color:rgba(232,121,249,.22)!important}',
+      '.dtb-theme-violet .dtb-brain-focuscrumb-sep,.dtb-jarvis-backdrop.theme-violet .dtb-brain-focuscrumb-sep{color:#a464b8!important}',
+      '.dtb-theme-violet .dtb-brain-focuscrumb-btn,.dtb-jarvis-backdrop.theme-violet .dtb-brain-focuscrumb-btn{color:#eab8f7!important}',
+      '.dtb-theme-violet .dtb-brain-focuscrumb-btn:hover,.dtb-jarvis-backdrop.theme-violet .dtb-brain-focuscrumb-btn:hover{background:rgba(232,121,249,.22)!important;color:#fff!important}',
+      '.dtb-theme-violet .dtb-brain-focuscrumb-btn.on,.dtb-jarvis-backdrop.theme-violet .dtb-brain-focuscrumb-btn.on{color:#fdf4ff!important;background:rgba(232,121,249,.26)!important}',
+      '.dtb-theme-violet .dtb-brain-focuslist,.dtb-jarvis-backdrop.theme-violet .dtb-brain-focuslist{scrollbar-color:rgba(232,121,249,.40) transparent}',
+      '.dtb-theme-violet .dtb-brain-focuslist::-webkit-scrollbar,.dtb-jarvis-backdrop.theme-violet .dtb-brain-focuslist::-webkit-scrollbar{width:6px}',
+      '.dtb-theme-violet .dtb-brain-focuslist::-webkit-scrollbar-thumb,.dtb-jarvis-backdrop.theme-violet .dtb-brain-focuslist::-webkit-scrollbar-thumb{border-radius:999px;background:rgba(232,121,249,.36)}',
+      '.dtb-theme-violet .dtb-brain-focuslist::-webkit-scrollbar-thumb:hover,.dtb-jarvis-backdrop.theme-violet .dtb-brain-focuslist::-webkit-scrollbar-thumb:hover{background:rgba(248,186,255,.76)}',
+      '.dtb-theme-violet .dtb-brain-focusrow,.dtb-jarvis-backdrop.theme-violet .dtb-brain-focusrow{color:#fae6ff!important}',
+      '.dtb-theme-violet .dtb-brain-focusrow:hover,.dtb-theme-violet .dtb-brain-focusrow.hi,.dtb-jarvis-backdrop.theme-violet .dtb-brain-focusrow:hover,.dtb-jarvis-backdrop.theme-violet .dtb-brain-focusrow.hi{background:rgba(232,121,249,.18)!important;color:#fff5fe!important}',
+      '.dtb-theme-violet .dtb-brain-focusrow.on,.dtb-jarvis-backdrop.theme-violet .dtb-brain-focusrow.on{background:linear-gradient(90deg,rgba(244,114,182,.26),rgba(192,132,252,.18))!important;border-color:rgba(250,196,255,.76)!important;box-shadow:0 0 14px rgba(232,121,249,.24),inset 0 1px 0 rgba(254,224,255,.22)!important;color:#fff!important}',
+      '.dtb-theme-violet .dtb-brain-focusrow.on.hi,.dtb-jarvis-backdrop.theme-violet .dtb-brain-focusrow.on.hi{background:linear-gradient(90deg,rgba(244,114,182,.34),rgba(192,132,252,.24))!important}',
+      '.dtb-theme-violet .dtb-brain-focusrow.hub,.dtb-jarvis-backdrop.theme-violet .dtb-brain-focusrow.hub{border-bottom-color:rgba(232,121,249,.22)!important}',
+      '.dtb-theme-violet .dtb-brain-focusrow.other,.dtb-jarvis-backdrop.theme-violet .dtb-brain-focusrow.other{border-top-color:rgba(232,121,249,.24)!important}',
+      '.dtb-theme-violet .dtb-brain-focusrow-lead,.dtb-jarvis-backdrop.theme-violet .dtb-brain-focusrow-lead{color:#e879f9!important}',
+      '.dtb-theme-violet .dtb-brain-focustoggle,.dtb-jarvis-backdrop.theme-violet .dtb-brain-focustoggle{color:#c886d8!important}',
+      '.dtb-theme-violet .dtb-brain-focustoggle:hover,.dtb-jarvis-backdrop.theme-violet .dtb-brain-focustoggle:hover{background:rgba(232,121,249,.24)!important;color:#fff!important}',
+      '.dtb-theme-violet .dtb-brain-focustoggle.open,.dtb-jarvis-backdrop.theme-violet .dtb-brain-focustoggle.open{color:#f5b8ff!important}',
+      '.dtb-theme-violet .dtb-brain-focusrun,.dtb-jarvis-backdrop.theme-violet .dtb-brain-focusrun{background:#f472b6!important;box-shadow:0 0 8px rgba(244,114,182,.94),0 0 14px rgba(232,121,249,.60)!important}',
+      '.dtb-theme-violet .dtb-brain-focuspath,.dtb-jarvis-backdrop.theme-violet .dtb-brain-focuspath{color:#c58fd0!important}',
+      '.dtb-theme-violet .dtb-brain-focuscount,.dtb-jarvis-backdrop.theme-violet .dtb-brain-focuscount{background:rgba(232,121,249,.18)!important;color:#f2c9f7!important}',
+      '.dtb-theme-violet .dtb-brain-focusrow.on .dtb-brain-focuscount,.dtb-jarvis-backdrop.theme-violet .dtb-brain-focusrow.on .dtb-brain-focuscount{background:rgba(250,196,255,.26)!important;color:#fff5fe!important}',
+      '.dtb-theme-violet .dtb-brain-focuscheck,.dtb-jarvis-backdrop.theme-violet .dtb-brain-focuscheck{color:#fde2ff!important;text-shadow:0 0 8px rgba(244,158,236,.80)}',
+      '.dtb-theme-violet .dtb-brain-focusempty,.dtb-jarvis-backdrop.theme-violet .dtb-brain-focusempty{color:#c58fd0!important}',
+      '.dtb-theme-violet .dtb-brain-focusfoot,.dtb-jarvis-backdrop.theme-violet .dtb-brain-focusfoot{border-top-color:rgba(232,121,249,.20)!important;color:#b278c4!important}',
+      '.dtb-theme-violet .dtb-brain-metric.live strong{color:#f472b6!important;text-shadow:0 0 10px rgba(244,114,182,.56)}',
+      '.dtb-theme-violet .dtb-skill-cand.on .dtb-wssrc-mark{color:#fde2ff!important}',
+      '.dtb-theme-violet .dtb-st-dot.run{background:#f472b6!important;box-shadow:0 0 7px rgba(244,114,182,.94)!important}',
+      '.dtb-theme-violet .dtb-brain-metrics{border:1px solid rgba(232,121,249,.34)!important;background:rgba(29,9,38,.80)!important;color:#fdf4ff!important;box-shadow:0 10px 28px rgba(0,0,0,.44),inset 0 1px 0 rgba(252,216,255,.18)!important}',
+      '.dtb-theme-violet .dtb-brain-tools{border:1px solid rgba(232,121,249,.38)!important;background:rgba(29,9,38,.82)!important;backdrop-filter:blur(14px) saturate(1.2)!important;-webkit-backdrop-filter:blur(14px) saturate(1.2)!important;box-shadow:0 10px 26px rgba(0,0,0,.46),inset 0 1px 0 rgba(252,216,255,.18)!important}',
+      '.dtb-theme-violet .dtb-brain-tool{color:rgba(244,204,250,.84)!important;border-color:transparent}',
+      '.dtb-theme-violet .dtb-brain-tool:hover:not(:disabled),.dtb-theme-violet .dtb-brain-tool.on,.dtb-theme-violet .dtb-brain-tool.theme.violet,.dtb-theme-violet .dtb-brain-tool.memory-graph.on,.dtb-theme-violet .dtb-brain-tool.jarvis.on,.dtb-theme-violet .dtb-brain-tool.jarvis:hover{border-color:rgba(248,186,255,.82)!important;background:linear-gradient(135deg,rgba(244,114,182,.24),rgba(192,132,252,.24))!important;color:#fff5fe!important;box-shadow:0 0 12px rgba(232,121,249,.38)!important}',
+      'html[data-dtb-skin="violet"] .dtb-brain .dtb-brain-split::after{background:rgba(232,121,249,.34)!important}',
+      'html[data-dtb-skin="violet"] .dtb-brain .dtb-brain-split:hover::after,html[data-dtb-skin="violet"] .dtb-brain .dtb-brain-split.dragging::after{background:rgba(248,180,255,.88)!important;box-shadow:0 0 8px rgba(232,121,249,.58)}',
+      'html[data-dtb-skin="violet"] .dtb-brain .dtb-brain-tabs{background:linear-gradient(180deg,rgba(36,11,48,.86),rgba(16,5,24,.90))!important;border:1px solid rgba(232,121,249,.38)!important;border-top-color:rgba(252,216,255,.54)!important;border-radius:14px!important;box-shadow:0 12px 30px rgba(0,0,0,.52),inset 0 1px 0 rgba(252,216,255,.18)!important}',
+      'html[data-dtb-skin="violet"] .dtb-brain .dtb-brain-tab{color:rgba(242,201,247,.82)!important}',
+      'html[data-dtb-skin="violet"] .dtb-brain .dtb-brain-tab:hover,html[data-dtb-skin="violet"] .dtb-brain .dtb-brain-tab.on,html[data-dtb-skin="violet"] .dtb-brain .dtb-brain-tab.hot{color:#fff5fe!important;border-color:rgba(244,158,236,.68)!important;background:rgba(232,121,249,.24)!important}',
+      'html[data-dtb-skin="violet"] .dtb-brain .dtb-tab-badge{border:1.5px solid rgba(16,5,24,.94)!important;background:#c026d3;color:#fff5fe}',
+      'html[data-dtb-skin="violet"] .dtb-brain .dtb-tab-badge.run{background:linear-gradient(135deg,#f472b6,#a855f7)!important;color:#fff!important;box-shadow:0 0 8px rgba(244,114,182,.68)}',
+      'html[data-dtb-skin="violet"] .dtb-brain>.dtb-brain-follow{background:linear-gradient(165deg,rgba(38,12,50,.86),rgba(22,8,30,.88) 55%,rgba(11,3,16,.92))!important;border:1px solid rgba(232,121,249,.40)!important;border-top-color:rgba(252,216,255,.58)!important;box-shadow:0 14px 36px rgba(0,0,0,.56),0 2px 6px rgba(0,0,0,.24),inset 0 1px 0 rgba(254,224,255,.20)!important}',
+      'html[data-dtb-skin="violet"] .dtb-brain>.dtb-brain-follow .dtb-brain-follow-input{color:#fdf4ff!important;background:rgba(252,216,255,.055)!important}',
+      'html[data-dtb-skin="violet"] .dtb-brain>.dtb-brain-follow .dtb-brain-follow-input::placeholder{color:rgba(242,201,247,.54)!important}',
+      'html[data-dtb-skin="violet"] .dtb-brain>.dtb-brain-follow .dtb-brain-follow-input:focus{background:rgba(252,216,255,.09)!important}',
+      'html[data-dtb-skin="violet"] .dtb-brain>.dtb-brain-follow .dtb-brain-follow-send{border:1px solid rgba(244,158,236,.64)!important;background:linear-gradient(135deg,rgba(244,114,182,.36),rgba(168,85,247,.30))!important;color:#fff5fe!important;box-shadow:inset 0 1px 0 rgba(254,224,255,.28)!important}',
+      'html[data-dtb-skin="violet"] .dtb-brain>.dtb-brain-follow .dtb-brain-follow-send:hover:not(:disabled){border-color:rgba(254,224,255,.90)!important;background:linear-gradient(135deg,rgba(244,114,182,.48),rgba(192,132,252,.38))!important;color:#fff!important}',
+      'html[data-dtb-skin="violet"] .dtb-brain>.dtb-brain-follow :is(.dtb-brain-follow-model,.dtb-brain-follow-effort){border:1px solid rgba(232,121,249,.36)!important;background:rgba(29,9,38,.80)!important;color:#fae6ff!important}',
+      'html[data-dtb-skin="violet"] .dtb-brain>.dtb-brain-follow :is(.dtb-brain-follow-model,.dtb-brain-follow-effort):hover:not(:disabled){border-color:rgba(248,180,255,.72)!important;background:rgba(46,15,60,.90)!important;color:#fff!important}',
+      '.dtb-theme-violet .dtb-voice-btn{border-color:rgba(232,121,249,.42)!important;background:rgba(232,121,249,.13)!important;color:#f8d4ff!important}',
+      '.dtb-theme-violet .dtb-voice-btn:hover:not(:disabled){border-color:rgba(250,196,255,.84)!important;background:rgba(232,121,249,.28)!important;color:#fff!important}',
+      '.dtb-theme-violet .dtb-voice-btn.transcribing{border-color:rgba(244,114,182,.88)!important;background:rgba(244,114,182,.26)!important;color:#fdf4ff!important}',
+      '.dtb-theme-violet .dtb-voice-btn.transcribing .dtb-voice-dot{background:#f472b6!important;box-shadow:0 0 8px rgba(244,114,182,.94)!important}',
+      '.dtb-theme-violet .dtb-brain-cards{color:#fdf4ff!important}',
+      '.dtb-theme-violet .dtb-brain-cards-row:hover{background:rgba(232,121,249,.15)!important}',
+      '.dtb-theme-violet .dtb-brain-cards-row.active{background:rgba(232,121,249,.26)!important}',
+      '.dtb-theme-violet .dtb-brain-cards .dtb-pending-text{color:#fdf4ff}',
+      '.dtb-theme-violet .dtb-brain-cards .dtb-src-name{color:#f49ce0}',
+      '.dtb-theme-violet .dtb-brain-cards .dtb-src-switch,.dtb-theme-violet .dtb-brain-cards .dtb-ingress-pick{border-color:rgba(232,121,249,.40);background:rgba(232,121,249,.13);color:#fdf4ff}',
+      '.dtb-theme-violet .dtb-brain-cards .dtb-src-switch:hover,.dtb-theme-violet .dtb-brain-cards .dtb-ingress-pick:hover{border-color:rgba(250,196,255,.78);background:rgba(232,121,249,.26)}',
+      '.dtb-theme-violet .dtb-experience{color:#fdf4ff!important}',
+      '.dtb-theme-violet .dtb-experience .dtb-exp-card,.dtb-theme-violet .dtb-experience .dtb-exp-keyitem{background:rgba(232,121,249,.10)!important;border-color:rgba(232,121,249,.30)!important}',
+      '.dtb-theme-violet .dtb-pending-picker{border-color:rgba(232,121,249,.44)!important;background:rgba(25,8,34,.92)!important;color:#fdf4ff!important}',
+      '.dtb-theme-violet .dtb-pending-modebar{background:rgba(15,5,22,.80)!important;border-color:rgba(232,121,249,.32)!important}',
+      '.dtb-theme-violet .dtb-pending-modebtn.on{background:rgba(232,121,249,.28)!important;border-color:rgba(248,186,255,.82)!important;color:#fff5fe!important}',
+      '.dtb-theme-violet .dtb-pending-searchwrap,.dtb-theme-violet .dtb-pending-picker-input{background:rgba(15,5,22,.86)!important;border-color:rgba(232,121,249,.36)!important;color:#fdf4ff!important}',
+      '.dtb-theme-violet .dtb-brain-composer-wrap,.dtb-theme-violet .dtb-brain-bgwrap{border:1px solid rgba(232,121,249,.46)!important;border-top-color:rgba(252,216,255,.62)!important;background:linear-gradient(180deg,rgba(34,11,46,.94),rgba(16,5,24,.96))!important;box-shadow:0 18px 46px rgba(0,0,0,.64),inset 0 1px 0 rgba(254,224,255,.18)!important;color:#fdf4ff!important}',
+      '.dtb-theme-violet .dtb-brain-composer{border-color:rgba(232,121,249,.36)!important;background:linear-gradient(135deg,rgba(38,12,50,.86),rgba(20,6,28,.90))!important;color:#fdf4ff!important}',
+      '.dtb-theme-violet .dtb-ingress-input,.dtb-theme-violet .dtb-brain-rotinput,.dtb-theme-violet .dtb-brain-alias-input{background:rgba(15,5,22,.88)!important;border-color:rgba(232,121,249,.38)!important;color:#fdf4ff!important}',
+      '.dtb-theme-violet .dtb-ingress-input:focus,.dtb-theme-violet .dtb-brain-rotinput:focus,.dtb-theme-violet .dtb-brain-alias-input:focus{border-color:#f472b6!important;box-shadow:0 0 0 2px rgba(232,121,249,.26)!important}',
+      '.dtb-theme-violet .dtb-ingress-send{border-color:rgba(244,158,236,.64)!important;background:linear-gradient(135deg,rgba(244,114,182,.28),rgba(192,132,252,.24))!important;color:#fff5fe!important}',
+      '.dtb-theme-violet .dtb-ingress-send:hover:not(:disabled){border-color:#f8d4ff!important;background:linear-gradient(135deg,rgba(244,114,182,.40),rgba(192,132,252,.34))!important}',
+      '.dtb-theme-violet .dtb-brain-skin{border-color:rgba(232,121,249,.36)!important;background:rgba(232,121,249,.11)!important;color:#fae6ff!important}',
+      '.dtb-theme-violet .dtb-brain-skin:hover{border-color:rgba(248,186,255,.76)!important;background:rgba(232,121,249,.24)!important;color:#fff5fe!important}',
+      '.dtb-theme-violet .dtb-brain-bgmenu{border-color:rgba(232,121,249,.38)!important;background:rgba(20,6,28,.96)!important}',
+      '.dtb-theme-violet .dtb-brain-rename,.dtb-theme-violet .dtb-menu,.dtb-theme-violet .dtb-brain-hover,.dtb-theme-violet .dtb-skill-panel{border-color:rgba(232,121,249,.46)!important;background:rgba(25,8,34,.95)!important;color:#fdf4ff!important;box-shadow:0 18px 46px rgba(0,0,0,.64),inset 0 1px 0 rgba(254,224,255,.18)!important}',
+      '.dtb-theme-violet .dtb-menu button:hover,.dtb-theme-violet .dtb-menu-item:hover{background:rgba(232,121,249,.22)!important;color:#fff5fe!important}',
+      '.dtb-theme-violet .dtb-brain.skin-cosmic-system .dtb-fusion-orbit.workspace-track{stroke:#e879f9!important;opacity:.42!important}',
+      '.dtb-theme-violet .dtb-brain.skin-cosmic-system .dtb-fusion-orbit.dialogue{stroke:#f472b6!important;opacity:.36!important}',
+      '.dtb-theme-violet .dtb-brain.skin-cosmic-system .dtb-workspace-dialogue-orbit{stroke:#e879f9!important;opacity:.38!important}',
+      '.dtb-theme-violet .dtb-brain.skin-cosmic-system .dtb-neural-node.on .dtb-workspace-dialogue-orbit,.dtb-theme-violet .dtb-brain.skin-cosmic-system .dtb-neural-node:hover .dtb-workspace-dialogue-orbit,.dtb-theme-violet .dtb-brain.skin-cosmic-system .dtb-neural-node:not(.idle) .dtb-workspace-dialogue-orbit{opacity:.82!important}',
+      '.dtb-theme-violet .dtb-brain.skin-cosmic-system .dtb-planet3d-link{stroke:#e879f9!important;opacity:.38!important}',
+      '.dtb-theme-violet .dtb-brain.skin-cosmic-system .dtb-star-reference-halo{stroke:#f5b8ff!important;opacity:.30!important}',
+      '.dtb-theme-violet .dtb-brain.skin-cosmic-system .dtb-brain-core-aura{stroke:#e879f9!important}',
+      '.dtb-theme-violet .dtb-brain.skin-cosmic-system .dtb-brain-core-charge{stroke:#fbcfe8!important;filter:drop-shadow(0 0 6px rgba(244,114,182,.86))!important}',
+      '.dtb-theme-violet .dtb-brain.skin-cosmic-system .dtb-brain-core-charge.counter{stroke:#c084fc!important;filter:drop-shadow(0 0 5px rgba(192,132,252,.80))!important}',
+      '.dtb-theme-violet .dtb-brain.skin-cosmic-system .dtb-brain-core-text{fill:#fff5fe!important;stroke:#1a0624!important;stroke-width:.65px!important}',
+      '.dtb-theme-violet .dtb-brain.skin-cosmic-system .dtb-refined-sphere{filter:drop-shadow(0 4px 10px rgba(0,0,0,.60)) drop-shadow(0 0 7px rgba(232,121,249,.34))!important}',
+      '.dtb-theme-violet .dtb-brain.skin-cosmic-system.dtb-sphere-ui-bubble .dtb-sphere-body{opacity:.52!important}',
+      '.dtb-theme-violet .dtb-brain.skin-cosmic-system.dtb-sphere-ui-bubble .dtb-energy-interior{fill-opacity:.72!important}',
+      '.dtb-theme-violet .dtb-brain.skin-cosmic-system.dtb-sphere-ui-bubble .dtb-sphere-rim{fill-opacity:.78!important;stroke-opacity:.92!important}',
+      '.dtb-theme-violet .dtb-brain.skin-cosmic-system.dtb-sphere-ui-bubble .dtb-neural-label{fill:#fff5fe!important;paint-order:stroke fill;stroke:#14051c;stroke-width:1.4px;stroke-linejoin:round}',
+      '.dtb-theme-violet .dtb-brain.skin-cosmic-system .dtb-radial-scard,.dtb-theme-violet .dtb-brain .dtb-brain-scard{fill:color-mix(in srgb,var(--planet-color,#e879f9) 16%,rgba(22,8,30,.88))!important;stroke:rgba(232,121,249,.62)!important;stroke-opacity:.92!important}',
+      '.dtb-theme-violet .dtb-brain.skin-cosmic-system .dtb-radial-scard.run,.dtb-theme-violet .dtb-brain .dtb-brain-scard.run,.dtb-theme-violet .dtb-brain .dtb-brain-scard.via{fill:color-mix(in srgb,var(--planet-color,#f472b6) 28%,rgba(38,12,48,.92))!important;stroke:#f472b6!important;filter:drop-shadow(0 0 6px rgba(244,114,182,.60))!important}',
+      '.dtb-theme-violet .dtb-brain.skin-cosmic-system .dtb-radial-scard.on,.dtb-theme-violet .dtb-brain .dtb-brain-scard.on{fill:rgba(232,121,249,.32)!important;stroke:#fde2ff!important;stroke-width:1.6!important;filter:drop-shadow(0 0 8px rgba(232,121,249,.56))!important}',
+      '.dtb-theme-violet .dtb-brain.skin-cosmic-system .dtb-radial-scard-text,.dtb-theme-violet .dtb-brain .dtb-brain-scard-text{fill:#fdf4ff!important;stroke:#13051b!important;stroke-width:.95px!important;paint-order:stroke fill!important}',
+      '.dtb-theme-violet .dtb-collapse-badge-ring{stroke:#e879f9!important}',
+      '.dtb-theme-violet .dtb-collapse-badge-glyph{fill:#fff5fe!important;stroke:#1a0624!important}',
+      '.dtb-theme-violet .dtb-fusion-stars{fill:#fbcfe8!important;opacity:.62}',
+      /* DSH 宿主右栏联动粉紫皮肤 */
+      'html[data-dtb-skin="violet"] :is([data-sidebar-right-panel],[data-dockkit-pane],[data-dockkit-float]):has(:is([data-sidebar-right-guide],[data-sidebar-right-tab$="/guide"],[data-sidebar-right-tab*="workspace-explorer"],.dwe,.dshm-tabPanel)){--dsw-alias-bg-base:#110518;--dsw-alias-bg-layer-1:#1d0926;--dsw-alias-bg-layer-2:#2c1039;--dsw-alias-label-primary:#fdf4ff;--dsw-alias-label-secondary:#f2c9f7;--dsw-alias-label-tertiary:#c58fd0;--dsw-alias-border-l2:rgba(232,121,249,.22);--dsw-alias-border-l3:rgba(232,121,249,.30);--dsw-alias-border-l4:rgba(232,121,249,.46);--dsw-alias-interactive-bg-hover:rgba(232,121,249,.15);--dsw-alias-state-business-primary:#e879f9;background:#14061c!important;color:#fdf4ff!important}',
+      'html[data-dtb-skin="violet"] :is([data-sidebar-right-panel],[data-dockkit-pane],[data-dockkit-float]):has(:is([data-sidebar-right-guide],[data-sidebar-right-tab$="/guide"],[data-sidebar-right-tab*="workspace-explorer"],.dwe,.dshm-tabPanel)) :is([data-dockkit-strip],[data-dockkit-strip-chrome],[data-dockkit-host]){background:transparent!important}',
+      'html[data-dtb-skin="violet"] [data-sidebar-right-guide]{background:#14061c!important;color:#fdf4ff!important}',
+      'html[data-dtb-skin="violet"] [data-sidebar-right-panel]:has(:is([data-sidebar-right-guide],[data-sidebar-right-tab$="/guide"],[data-sidebar-right-tab*="workspace-explorer"],.dwe,.dshm-tabPanel)) [data-dockkit-tab]{color:rgba(242,201,247,.78)!important}',
+      'html[data-dtb-skin="violet"] [data-sidebar-right-panel]:has(:is([data-sidebar-right-guide],[data-sidebar-right-tab$="/guide"],[data-sidebar-right-tab*="workspace-explorer"],.dwe,.dshm-tabPanel)) [data-dockkit-tab]:hover,html[data-dtb-skin="violet"] [data-sidebar-right-panel]:has(:is([data-sidebar-right-guide],[data-sidebar-right-tab$="/guide"],[data-sidebar-right-tab*="workspace-explorer"],.dwe,.dshm-tabPanel)) [data-dockkit-tab][aria-selected="true"],html[data-dtb-skin="violet"] [data-sidebar-right-panel]:has(:is([data-sidebar-right-guide],[data-sidebar-right-tab$="/guide"],[data-sidebar-right-tab*="workspace-explorer"],.dwe,.dshm-tabPanel)) [data-dockkit-tab][data-active="true"]{color:#fff5fe!important;background:rgba(232,121,249,.20)!important;border-color:rgba(244,158,236,.56)!important}',
+      'html[data-dtb-skin="violet"] .dwe{background:#14061c!important;color:#fdf4ff!important}',
+      'html[data-dtb-skin="violet"] .dwe :is(.dwe-head,.dwe-toolbar,.dwe-bar){background:rgba(29,9,38,.90)!important;border-color:rgba(232,121,249,.26)!important}',
+      'html[data-dtb-skin="violet"] .dwe :is(.dwe-search,.dwe-input){background:rgba(15,5,22,.92)!important;border:1px solid rgba(232,121,249,.34)!important;color:#fdf4ff!important}',
+      'html[data-dtb-skin="violet"] .dwe .dwe-row:hover{background:rgba(232,121,249,.15)!important}',
+      'html[data-dtb-skin="violet"] .dwe .dwe-row.active,html[data-dtb-skin="violet"] .dwe .dwe-row.selected{background:rgba(232,121,249,.24)!important;color:#fff5fe!important}',
+      'html[data-dtb-skin="violet"] :is(.dshm-tabPanel,.dshm-panel){background:#14061c!important;color:#fdf4ff!important}',
+      'html[data-dtb-skin="violet"] :is(.dshm-tabPanel,.dshm-panel) :is(.dshm-card,.dshm-historyRow){background:rgba(29,9,38,.88)!important;border:1px solid rgba(232,121,249,.32)!important;color:#fdf4ff!important}',
+      'html[data-dtb-skin="violet"] :is(.dshm-tabPanel,.dshm-panel) .dshm-historyRow:hover{background:rgba(46,15,60,.94)!important;border-color:rgba(244,158,236,.68)!important}',
+      'html[data-dtb-skin="violet"] :is(.dshm-tabPanel,.dshm-panel) .dshm-tag{background:rgba(232,121,249,.13)!important;border:1px solid rgba(232,121,249,.34)!important;color:#fae6ff!important}',
+      'html[data-dtb-skin="violet"] :is(.dshm-tabPanel,.dshm-panel) .dshm-tag[data-on="true"]{background:rgba(232,121,249,.32)!important;border-color:rgba(250,196,255,.84)!important;color:#fff5fe!important}',
+      'html[data-dtb-skin="violet"] :is(.dshm-tabPanel,.dshm-panel) .dshm-markdown a{color:#f49ce0!important}',
       /* ── 工作台内嵌记忆星轨图谱 ─────────────────────────────────────────── */
       '.dtb-brain-tool.memory-graph.on{border-color:rgba(56,182,255,.72);background:rgba(56,182,255,.22);color:#7dd3fc}',
       '.dtb-brain-tool.jarvis.on,.dtb-brain-tool.jarvis:hover{border-color:rgba(34,211,238,.78);background:rgba(6,182,212,.22);color:#67e8f9;box-shadow:0 0 12px rgba(34,211,238,.28)}',
@@ -6387,6 +6615,64 @@ window.__ModuleLoader__.load({
       '.dtb-brain.dtb-jv-open.dtb-jv-theme-frost>.dtb-brain-follow .dtb-brain-follow-input{color:#f0f9ff!important;background:rgba(224,246,255,.05)!important}',
       '.dtb-brain.dtb-jv-open.dtb-jv-theme-frost>.dtb-brain-follow .dtb-brain-follow-send{border-color:rgba(196,238,255,.60)!important;background:linear-gradient(180deg,rgba(142,214,255,.32),rgba(72,150,200,.22))!important;color:#f5fcff!important}',
       '.dtb-brain.dtb-jv-open.dtb-jv-theme-frost>.dtb-brain-follow :is(.dtb-brain-follow-model,.dtb-brain-follow-effort){border-color:rgba(142,214,255,.34)!important;background:rgba(10,24,42,.80)!important;color:#e4f5ff!important}',
+      /* ── JARVIS 粉紫主题（theme-violet）：霓虹粉紫星穹 + 深曜粉紫毛玻璃 + 粉紫星盘罗盘 ── */
+      '.dtb-jarvis-backdrop.theme-violet{background:radial-gradient(ellipse 54% 50% at 44% 50%,rgba(244,114,182,.14),transparent 64%),radial-gradient(ellipse 46% 42% at 58% 48%,rgba(168,85,247,.14),transparent 60%),radial-gradient(ellipse 125% 125% at 50% 50%,#180822 18%,#0c0414 62%,#030106 100%)}',
+      '.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-shell::before{display:none}',
+      '.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-corner{display:none}',
+      '.dtb-jarvis-backdrop.theme-violet.bg-sync .dtb-jarvis-stage-bg::before{background:radial-gradient(circle at 50% 51%,rgba(16,5,24,.56) 0%,rgba(12,4,18,.32) 44%,transparent 74%)}',
+      '.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-canvas{filter:brightness(1.10) contrast(1.06) saturate(1.16)}',
+      '.dtb-jarvis-backdrop.theme-violet.bg-sync .dtb-jarvis-canvas{filter:brightness(1.12) contrast(1.06) saturate(1.16)}',
+      '.dtb-jarvis-backdrop.theme-violet .dtb-jv-divine-compass{filter:drop-shadow(0 0 13px rgba(232,121,249,.62))}',
+      '.dtb-jarvis-backdrop.theme-violet .dtb-jv-divine-star-tr{filter:drop-shadow(0 0 10px rgba(244,158,236,.56))}',
+      '.dtb-jarvis-backdrop.theme-violet .dtb-jv-divine-star-tl{filter:drop-shadow(0 0 8px rgba(232,121,249,.50))}',
+      '.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-head{padding:10px 276px 10px 18px;border-bottom:1px solid rgba(232,121,249,.34);background:linear-gradient(180deg,rgba(36,12,48,.84),rgba(18,6,28,.44) 82%,transparent);box-shadow:inset 0 -1px 0 rgba(252,216,255,.10)}',
+      '.dtb-jarvis-backdrop.theme-violet.bg-sync .dtb-jarvis-head{background:linear-gradient(180deg,rgba(28,9,38,.34),transparent);border-bottom-color:rgba(232,121,249,.32)}',
+      '.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-brand{position:relative;padding:5px 28px 5px 12px;margin:-4px 0 -4px -8px;background:linear-gradient(135deg,rgba(98,32,96,.78),rgba(44,16,66,.84));border:1px solid rgba(232,121,249,.56);border-top-color:rgba(252,216,255,.74);border-right:0;clip-path:polygon(0 0,100% 0,calc(100% - 14px) 100%,0 100%);box-shadow:0 4px 18px rgba(0,0,0,.52),inset 0 1px 0 rgba(254,224,255,.26)}',
+      '.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-brand::after{content:"";position:absolute;top:-1px;right:6px;width:1.5px;height:140%;background:linear-gradient(180deg,rgba(252,216,255,.92),rgba(244,114,182,.66));transform:rotate(21deg);transform-origin:top right;pointer-events:none;box-shadow:0 0 8px rgba(232,121,249,.68)}',
+      '.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-dot{width:8px;height:8px;border-radius:2px;transform:rotate(45deg);background:#fbcfe8;box-shadow:0 0 10px rgba(244,158,236,.95),0 0 20px rgba(232,121,249,.76)}',
+      '.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-dot.running,.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-dot.routing{background:#f472b6;box-shadow:0 0 14px rgba(244,114,182,1),0 0 26px rgba(232,121,249,.88)}',
+      '.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-title{color:#fff5fe;letter-spacing:.12em;text-shadow:0 0 14px rgba(232,121,249,.46)}',
+      '.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-phase{border-color:rgba(232,121,249,.54);background:rgba(232,121,249,.16);color:#f8d4ff}',
+      '.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-phase.running{border-color:rgba(250,196,255,.78);background:rgba(244,114,182,.26);color:#fff5fe}',
+      '.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-head-right{color:rgba(244,204,250,.84)}',
+      '.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-mini-chip{border-color:rgba(232,121,249,.42);background:rgba(28,9,38,.78);color:#f8d4ff}',
+      '.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-mini-chip:hover,.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-mini-chip.on{border-color:rgba(250,196,255,.82);background:linear-gradient(135deg,rgba(244,114,182,.26),rgba(192,132,252,.24));color:#fff}',
+      '.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-legend{padding:5px 13px;border-radius:999px;background:linear-gradient(180deg,rgba(40,13,54,.84),rgba(18,6,28,.84));border:1px solid rgba(232,121,249,.40);color:rgba(250,224,254,.92);box-shadow:0 8px 24px rgba(0,0,0,.50),inset 0 1px 0 rgba(252,216,255,.18)}',
+      '.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-legend-dot.skill,.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-legend-dot.tool,.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-legend-dot.ws{background:#e879f9;box-shadow:0 0 8px rgba(232,121,249,.92)}',
+      '.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-legend-dot.mem,.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-legend-dot.chat{background:#fbcfe8;box-shadow:0 0 8px rgba(244,114,182,.92)}',
+      '.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-card{border-radius:10px;border:1px solid rgba(232,121,249,.40);border-top-color:rgba(252,216,255,.62);background:linear-gradient(180deg,rgba(38,12,50,.84),rgba(18,6,28,.88));backdrop-filter:blur(18px) saturate(128%);-webkit-backdrop-filter:blur(18px) saturate(128%);box-shadow:0 14px 38px rgba(0,0,0,.62),inset 0 1px 0 rgba(254,224,255,.20)}',
+      '.dtb-jarvis-backdrop.theme-violet.bg-sync .dtb-jarvis-card{background:linear-gradient(180deg,rgba(32,10,44,.32),rgba(16,5,24,.36));border-color:rgba(232,121,249,.36)}',
+      '.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-card-head{color:#f5b8ff;border-bottom-color:rgba(232,121,249,.24)}',
+      '.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-card-head-line{background:linear-gradient(to right,transparent,rgba(232,121,249,.60),transparent)}',
+      '.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-card-meta{color:rgba(242,201,247,.78)}',
+      '.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-run-item{border-radius:7px;border:1px solid rgba(232,121,249,.32);background:rgba(232,121,249,.11);color:#fdf4ff}',
+      '.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-run-item:hover{border-color:rgba(250,196,255,.76);background:rgba(232,121,249,.24);box-shadow:0 0 14px rgba(232,121,249,.26)}',
+      '.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-run-tag{border:1px solid rgba(232,121,249,.46);background:rgba(232,121,249,.18);color:#f8d4ff;font-family:"JetBrains Mono","Cascadia Mono",monospace}',
+      '.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-step-label,.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-exec-row{color:#fdf4ff}',
+      '.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-step-detail,.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-step-ms{color:rgba(242,201,247,.78)}',
+      '.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-exec-snippet{background:rgba(28,9,38,.66);border-color:rgba(232,121,249,.26);color:#fae6ff}',
+      '.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-jump{border-color:rgba(232,121,249,.54);background:rgba(232,121,249,.18);color:#f8d4ff}',
+      '.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-jump:hover{border-color:#f8d4ff;background:rgba(232,121,249,.32);color:#fff}',
+      '.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-side-col::-webkit-scrollbar-thumb{background:rgba(232,121,249,.38)}',
+      '.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-side-col::-webkit-scrollbar-thumb:hover{background:rgba(248,186,255,.78)}',
+      '.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-settings{border-color:rgba(232,121,249,.52);background:rgba(25,8,34,.94);box-shadow:0 18px 46px rgba(0,0,0,.66),inset 0 1px 0 rgba(254,224,255,.18)}',
+      '.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-set-title{color:#fff5fe}',
+      '.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-set-pill.on{border-color:rgba(248,186,255,.92);background:linear-gradient(135deg,rgba(244,114,182,.28),rgba(192,132,252,.26));color:#fff5fe}',
+      '.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-set-slider input[type="range"],.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-set-toggle input{accent-color:#e879f9}',
+      '.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-theme-btn.on,.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-theme-btn:hover{border-color:rgba(248,186,255,.88);background:rgba(232,121,249,.28);color:#fff}',
+      '.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-foot{border-bottom-color:rgba(232,121,249,.28);background:rgba(20,6,28,.86)}',
+      '.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-composer-host .dtb-brain-composer textarea,.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-composer-host .dtb-brain-composer input[type="text"],.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-composer-host .dtb-brain-composer .dtb-src-select,.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-composer-host .dtb-brain-composer .dtb-ingress-effort,.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-composer-host .dtb-voice-btn{background:rgba(28,9,38,.90)!important;border-color:rgba(232,121,249,.42)!important;color:#fdf4ff!important}',
+      '.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-composer-host .dtb-brain-composer textarea:focus,.dtb-jarvis-backdrop.theme-violet .dtb-jarvis-composer-host .dtb-brain-composer input[type="text"]:focus{border-color:#f472b6!important;box-shadow:0 0 0 2px rgba(232,121,249,.26)!important}',
+      '.dtb-brain.dtb-jv-open.dtb-jv-theme-violet .dtb-brain-tools{background:rgba(28,9,38,.86)!important;border-color:rgba(232,121,249,.42)!important;box-shadow:0 8px 24px rgba(0,0,0,.54),inset 0 1px 0 rgba(254,224,255,.18)!important}',
+      '.dtb-brain.dtb-jv-open.dtb-jv-theme-violet .dtb-brain-tool{color:rgba(244,204,250,.84)!important}',
+      '.dtb-brain.dtb-jv-open.dtb-jv-theme-violet .dtb-brain-tool:hover,.dtb-brain.dtb-jv-open.dtb-jv-theme-violet .dtb-brain-tool.jarvis.on{border-color:rgba(248,186,255,.82)!important;background:linear-gradient(135deg,rgba(244,114,182,.26),rgba(192,132,252,.24))!important;color:#fff5fe!important;box-shadow:0 0 12px rgba(232,121,249,.38)!important}',
+      '.dtb-brain.dtb-jv-open.dtb-jv-theme-violet .dtb-brain-tabs{background:linear-gradient(180deg,rgba(34,11,46,.86),rgba(16,5,24,.90))!important;border-color:rgba(232,121,249,.40)!important;box-shadow:0 10px 28px rgba(0,0,0,.56),inset 0 1px 0 rgba(254,224,255,.18)!important}',
+      '.dtb-brain.dtb-jv-open.dtb-jv-theme-violet .dtb-brain-tab{color:rgba(242,201,247,.82)!important}',
+      '.dtb-brain.dtb-jv-open.dtb-jv-theme-violet .dtb-brain-tab:hover,.dtb-brain.dtb-jv-open.dtb-jv-theme-violet .dtb-brain-tab.on{color:#fff5fe!important;border-color:rgba(244,158,236,.66)!important;background:rgba(232,121,249,.24)!important}',
+      '.dtb-brain.dtb-jv-open.dtb-jv-theme-violet>.dtb-brain-follow{background:linear-gradient(180deg,rgba(36,12,48,.86),rgba(16,5,24,.90))!important;border:1px solid rgba(232,121,249,.40)!important;border-top-color:rgba(252,216,255,.56)!important;box-shadow:0 14px 36px rgba(0,0,0,.58),inset 0 1px 0 rgba(254,224,255,.18)!important}',
+      '.dtb-brain.dtb-jv-open.dtb-jv-theme-violet>.dtb-brain-follow .dtb-brain-follow-input{color:#fdf4ff!important;background:rgba(252,216,255,.055)!important}',
+      '.dtb-brain.dtb-jv-open.dtb-jv-theme-violet>.dtb-brain-follow .dtb-brain-follow-send{border-color:rgba(244,158,236,.64)!important;background:linear-gradient(135deg,rgba(244,114,182,.34),rgba(168,85,247,.26))!important;color:#fff5fe!important}',
+      '.dtb-brain.dtb-jv-open.dtb-jv-theme-violet>.dtb-brain-follow :is(.dtb-brain-follow-model,.dtb-brain-follow-effort){border-color:rgba(232,121,249,.36)!important;background:rgba(28,9,38,.80)!important;color:#fae6ff!important}',
       /* 圣光 SVG 星盘罗盘与星徽装饰层 */
       '.dtb-jarvis-divine-ornaments{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden}',
       '.dtb-jv-divine-compass{position:absolute;right:26px;bottom:22px;width:clamp(112px,13.5vw,176px);height:clamp(112px,13.5vw,176px);padding:0;border:0;border-radius:50%;background:transparent;opacity:.88;pointer-events:auto;cursor:pointer;filter:drop-shadow(0 0 10px rgba(231,207,155,.32));transition:opacity .18s ease,transform .18s ease,filter .18s ease}',
@@ -6633,6 +6919,59 @@ window.__ModuleLoader__.load({
       '.dtb-jarvis-composer-host .dtb-brain-composer textarea:focus,.dtb-jarvis-composer-host .dtb-brain-composer input[type="text"]:focus{border-color:#38bdf8!important;box-shadow:0 0 0 2px rgba(56,189,248,.18)!important}',
       '.dtb-jarvis-composer-host .dtb-brain-composer .dtb-src-select,.dtb-jarvis-composer-host .dtb-brain-composer .dtb-ingress-effort{background:rgba(4,20,36,.84)!important;border-color:rgba(56,189,248,.28)!important;color:#e0f2fe!important}',
       '.dtb-jarvis-composer-host .dtb-brain-composer .dtb-ingress-result{display:none!important}',
+      /* ── 中枢对话 / 双向语音 + 派单确认卡 ── */
+      '.dtb-jv-mode-seg{display:inline-flex;align-items:center;border-radius:8px;border:1px solid var(--dsw-alias-border-l2,rgba(148,163,184,.28));background:rgba(15,23,42,.36);padding:2px;gap:2px}',
+      '.dtb-jv-mode-pill{border:0;background:transparent;color:var(--dsw-alias-text-secondary,#94a3b8);font:inherit;font-size:11px;line-height:1;padding:4px 8px;border-radius:6px;cursor:pointer;transition:background .14s,color .14s}',
+      '.dtb-jv-mode-pill:hover{color:var(--dsw-alias-text-primary,#f8fafc)}',
+      '.dtb-jv-mode-pill.on{background:rgba(56,189,248,.24);color:#e0f2fe;font-weight:600}',
+      '.dtb-theme-app .dtb-jv-mode-seg{background:#fff;border-color:#1D1B3A}',
+      '.dtb-theme-app .dtb-jv-mode-pill{color:#5D5A82}',
+      '.dtb-theme-app .dtb-jv-mode-pill.on{background:#FF6A3D;color:#fff}',
+      '.dtb-jv-chat-box{display:flex;flex-direction:column;gap:8px;margin-bottom:8px;padding:9px 10px;border-radius:11px;border:1px solid rgba(56,189,248,.26);background:rgba(6,16,30,.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:#e2e8f0}',
+      '.dtb-theme-app .dtb-jv-chat-box{background:#FFFDF9;border:1.5px solid #1D1B3A;color:#1D1B3A;box-shadow:2px 2px 0 #1D1B3A}',
+      '.dtb-jv-chat-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11px;padding-bottom:6px;border-bottom:1px solid rgba(148,163,184,.18)}',
+      '.dtb-jv-chat-title{font-weight:700;letter-spacing:.03em;display:inline-flex;align-items:center;gap:6px}',
+      '.dtb-jv-chat-controls{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}',
+      '.dtb-jv-chat-chip{border:1px solid rgba(148,163,184,.3);background:rgba(255,255,255,.05);color:inherit;border-radius:999px;padding:2px 8px;font:inherit;font-size:11px;cursor:pointer;display:inline-flex;align-items:center;gap:4px}',
+      '.dtb-jv-chat-chip:hover{border-color:rgba(56,189,248,.7)}',
+      '.dtb-jv-chat-chip.on{border-color:rgba(56,189,248,.8);background:rgba(56,189,248,.2);color:#bae6fd}',
+      '.dtb-jv-chat-chip.speaking{border-color:rgba(251,191,36,.85);background:rgba(245,158,11,.22);color:#fde68a}',
+      '.dtb-theme-app .dtb-jv-chat-chip{background:#FFF6E8;border-color:#1D1B3A;color:#1D1B3A}',
+      '.dtb-theme-app .dtb-jv-chat-chip.on{background:#1D1B3A;color:#FFFDF9}',
+      '.dtb-jv-chat-list{display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto;padding-right:2px}',
+      '.dtb-jv-chat-empty{font-size:11.5px;opacity:.75;line-height:1.5;padding:4px 2px}',
+      '.dtb-jv-chat-msg{display:flex;flex-direction:column;gap:3px;padding:7px 10px;border-radius:9px;font-size:12px;line-height:1.5;max-width:92%;white-space:pre-wrap;word-break:break-word}',
+      '.dtb-jv-chat-msg.user{align-self:flex-end;background:rgba(56,189,248,.2);border:1px solid rgba(56,189,248,.34);color:#f0f9ff}',
+      '.dtb-jv-chat-msg.assistant{align-self:flex-start;background:rgba(15,23,42,.62);border:1px solid rgba(148,163,184,.22);color:#e2e8f0}',
+      '.dtb-theme-app .dtb-jv-chat-msg.user{background:#FFE7D1;border-color:#1D1B3A;color:#1D1B3A}',
+      '.dtb-theme-app .dtb-jv-chat-msg.assistant{background:#F7F3EA;border-color:#D8D2C5;color:#1D1B3A}',
+      '.dtb-jv-chat-msg-meta{display:flex;align-items:center;flex-wrap:wrap;gap:5px;font-size:10px;opacity:.82}',
+      '.dtb-jv-chat-badge{display:inline-flex;align-items:center;white-space:nowrap;flex-shrink:0;padding:1px 7px;border-radius:999px;background:rgba(56,189,248,.18);color:#7dd3fc;font-weight:600;line-height:1.45}',
+      '.dtb-jv-chat-badge.dispatch{background:rgba(245,158,11,.22);color:#fde68a}',
+      '.dtb-jv-chat-badge.done{background:rgba(16,185,129,.22);color:#6ee7b7}',
+      '.dtb-jv-chat-badge.cancelled{background:rgba(148,163,184,.20);color:#94a3b8}',
+      '.dtb-jv-chat-badge.tool{background:rgba(129,140,248,.22);color:#c7d2fe}',
+      '.dtb-jv-chat-badge.tool.err{background:rgba(248,113,113,.22);color:#fecaca}',
+      '.dtb-theme-app .dtb-jv-chat-badge{background:#E8F1FF;color:#1D4ED8}',
+      '.dtb-theme-app .dtb-jv-chat-badge.dispatch{background:#FEF3C7;color:#92400E}',
+      '.dtb-theme-app .dtb-jv-chat-badge.done{background:#D1FAE5;color:#065F46}',
+      '.dtb-theme-app .dtb-jv-chat-badge.cancelled{background:#E2E8F0;color:#475569}',
+      '.dtb-theme-app .dtb-jv-chat-badge.tool{background:#EEF2FF;color:#4338CA}',
+      '.dtb-theme-app .dtb-jv-chat-badge.tool.err{background:#FEE2E2;color:#991B1B}',
+      '.dtb-jv-chat-draft{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-radius:9px;border:1px solid rgba(251,191,36,.45);background:rgba(120,53,15,.18)}',
+      '.dtb-theme-app .dtb-jv-chat-draft{background:#FFF8E7;border:1.5px solid #D97706}',
+      '.dtb-jv-chat-draft-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;font-weight:700;color:#fde68a}',
+      '.dtb-theme-app .dtb-jv-chat-draft-head{color:#92400E}',
+      '.dtb-jv-chat-draft-grid{display:flex;flex-wrap:wrap;gap:6px;align-items:center}',
+      '.dtb-jv-draft-wsbtn{display:inline-flex;align-items:center;gap:5px;max-width:260px;height:24px;padding:0 8px;border-radius:6px;border:1px solid rgba(251,191,36,.46);background:rgba(15,23,42,.72);color:#fef3c7;font:inherit;font-size:11.5px;font-weight:600;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:all .14s ease}',
+      '.dtb-jv-draft-wsbtn:hover,.dtb-jv-draft-wsbtn.on{border-color:#fbbf24;background:rgba(251,191,36,.18);color:#fff}',
+      '.dtb-jv-draft-wsbtn-txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.dtb-theme-app .dtb-jv-draft-wsbtn{background:#fff;border-color:#D97706;color:#92400E}',
+      '.dtb-theme-app .dtb-jv-draft-wsbtn:hover,.dtb-theme-app .dtb-jv-draft-wsbtn.on{background:#FEF3C7;color:#78350F}',
+      '.dtb-jv-chat-draft .dtb-pending-picker{margin-top:2px}',
+      '.dtb-jv-chat-draft-prompt{width:100%;min-height:46px;max-height:110px;resize:vertical;border-radius:7px;border:1px solid rgba(148,163,184,.28);background:rgba(2,10,20,.6);color:inherit;padding:6px 8px;font:inherit;font-size:12px;line-height:1.45}',
+      '.dtb-theme-app .dtb-jv-chat-draft-prompt{background:#fff;border-color:#1D1B3A;color:#1D1B3A}',
+      '.dtb-jv-chat-draft-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px}',
       '@media (max-width:780px){.dtb-jarvis-head{padding-right:18px}.dtb-jarvis-side-col{width:100%;min-width:0}.dtb-jarvis-core-caption{display:none}}',
       /* 笔记本分栏/小画布自适应：按 .dtb-brain-map 自身实际宽度触发，避免固定 padding-right 与 left:218px 撞车 */
       '@container dtb-map (max-width:560px){.dtb-jarvis-mini-bar{padding:42px 10px 4px 10px;padding-right:10px;gap:5px}.dtb-jarvis-head{padding:42px 12px 8px 12px;flex-wrap:wrap;gap:6px}.dtb-jarvis-settings{top:44px;right:10px;width:min(244px,calc(100% - 20px));max-height:calc(100% - 54px);padding:10px 11px;gap:7px}.dtb-jarvis-legend{left:8px;right:8px;top:4px;gap:6px;padding:3px 7px;font-size:9px}.dtb-jarvis-side-col{width:min(210px,calc(100% - 16px));min-width:0}.dtb-brain-toprow,.dtb-brain-toprow.compact{left:10px;top:44px;max-width:calc(100% - 20px)}.dtb-brain-focusbar,.dtb-brain-focusbar.compact{left:10px;top:78px;width:min(300px,calc(100% - 20px));max-width:calc(100% - 20px)}.dtb-brain-bgwrap{min-width:0!important;width:min(240px,calc(100% - 20px));max-height:calc(100% - 56px)}}',
@@ -6809,6 +7148,14 @@ window.__ModuleLoader__.load({
       '.dtb-theme-frost .dtb-themepanel-reset{border-color:rgba(142,214,255,.40);background:rgba(142,214,255,.12);color:#dff4ff}',
       '.dtb-theme-frost .dtb-themepanel-reset:hover:not(:disabled){border-color:rgba(228,247,255,.82);background:rgba(142,214,255,.26);color:#fff}',
       '.dtb-theme-frost .dtb-themepanel-slider input[type="range"]{accent-color:#8ed6ff}',
+      '.dtb-theme-violet .dtb-brain-themepanel{border-color:rgba(232,121,249,.46);border-top-color:rgba(252,216,255,.62);background:linear-gradient(180deg,rgba(34,11,46,.94),rgba(16,5,24,.96));color:#fdf4ff;box-shadow:0 18px 46px rgba(0,0,0,.64),inset 0 1px 0 rgba(254,224,255,.18)}',
+      '.dtb-theme-violet .dtb-themepanel-head{border-bottom-color:rgba(232,121,249,.22)}',
+      '.dtb-theme-violet .dtb-themepanel-sep{background:rgba(232,121,249,.22)}',
+      '.dtb-theme-violet .dtb-themepanel-title,.dtb-theme-violet .dtb-themepanel-slider-row{color:#fdf4ff}',
+      '.dtb-theme-violet .dtb-themepanel-sec,.dtb-theme-violet .dtb-themepanel-slider-val,.dtb-theme-violet .dtb-themepanel-hint{color:rgba(242,201,247,.82)}',
+      '.dtb-theme-violet .dtb-themepanel-reset{border-color:rgba(232,121,249,.42);background:rgba(232,121,249,.13);color:#f8d4ff}',
+      '.dtb-theme-violet .dtb-themepanel-reset:hover:not(:disabled){border-color:rgba(252,216,255,.84);background:rgba(232,121,249,.28);color:#fff}',
+      '.dtb-theme-violet .dtb-themepanel-slider input[type="range"]{accent-color:#e879f9}',
       '@container dtb-map (max-width:560px){.dtb-brain-themepanel{top:44px;right:10px;width:min(248px,calc(100% - 20px));max-height:calc(100% - 54px);padding:10px 11px;gap:7px}}',
       /* 各主题背景基色 RGB 变量（供三项独立透明度滑块无损调节背景不透明度，保持文字/边框清晰） */
       '.dtb-brain{--dtb-panel-bg-rgb:6,18,28;--dtb-panel-sheen-rgb:230,248,255}',
@@ -6817,6 +7164,7 @@ window.__ModuleLoader__.load({
       '.dtb-theme-abyss .dtb-brain{--dtb-panel-bg-rgb:15,5,10;--dtb-panel-sheen-rgb:255,148,158}',
       '.dtb-theme-sakura .dtb-brain{--dtb-panel-bg-rgb:20,9,15;--dtb-panel-sheen-rgb:255,224,236}',
       '.dtb-theme-frost .dtb-brain{--dtb-panel-bg-rgb:8,20,34;--dtb-panel-sheen-rgb:224,246,255}',
+      '.dtb-theme-violet .dtb-brain{--dtb-panel-bg-rgb:20,7,28;--dtb-panel-sheen-rgb:252,216,255}',
       '.dtb-jarvis-backdrop{--dtb-jv-bg-rgb:4,10,18;--dtb-jv-glow-rgb:0,229,255}',
       '.dtb-jarvis-backdrop.theme-apex{--dtb-jv-bg-rgb:12,5,18;--dtb-jv-glow-rgb:232,121,249}',
       '.dtb-jarvis-backdrop.theme-gold{--dtb-jv-bg-rgb:12,9,4;--dtb-jv-glow-rgb:255,191,0}',
@@ -6825,6 +7173,7 @@ window.__ModuleLoader__.load({
       '.dtb-jarvis-backdrop.theme-abyss{--dtb-jv-bg-rgb:9,2,6;--dtb-jv-glow-rgb:220,42,64}',
       '.dtb-jarvis-backdrop.theme-sakura{--dtb-jv-bg-rgb:13,5,9;--dtb-jv-glow-rgb:243,166,190}',
       '.dtb-jarvis-backdrop.theme-frost{--dtb-jv-bg-rgb:5,12,22;--dtb-jv-glow-rgb:142,214,255}',
+      '.dtb-jarvis-backdrop.theme-violet{--dtb-jv-bg-rgb:14,5,22;--dtb-jv-glow-rgb:232,121,249}',
       /* 会话详情透明度覆盖（80%~100% 平滑衰减模糊，100% 满透明时彻底无底色/无模糊/无阴影） */
       'html .dtb-brain[data-dtb-side-alpha="1"] .dtb-brain-side,html[data-dtb-skin] .dtb-brain[data-dtb-side-alpha="1"] .dtb-brain-side{background-image:linear-gradient(165deg,rgba(var(--dtb-panel-sheen-rgb,230,248,255),var(--dtb-side-sheen-alpha,.06)),rgba(255,255,255,0) 48%,rgba(var(--dtb-panel-bg-rgb,6,18,28),calc(var(--dtb-side-bg-alpha,.14) * .35)))!important;background-color:rgba(var(--dtb-panel-bg-rgb,6,18,28),var(--dtb-side-bg-alpha,.14))!important;backdrop-filter:blur(var(--dtb-side-blur,20px)) saturate(122%)!important;-webkit-backdrop-filter:blur(var(--dtb-side-blur,20px)) saturate(122%)!important}',
       'html .dtb-brain[data-dtb-side-alpha="full"] .dtb-brain-side,html[data-dtb-skin] .dtb-brain[data-dtb-side-alpha="full"] .dtb-brain-side{background:transparent!important;background-color:transparent!important;background-image:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important}',
@@ -7779,6 +8128,63 @@ window.__ModuleLoader__.load({
       } catch (e) { return null }
       return __frostMoonSprite
     }
+    // 粉紫皮肤精灵懒重着色缓存（白金羽毛→霓虹粉紫星羽，金月星盘→星穹粉紫月盘）
+    var __violetFeatherCache = []
+    function getVioletFeatherSprites() {
+      var srcList = getDivineFeatherSprites()
+      if (!srcList.length || typeof document === 'undefined') return []
+      for (var i = 0; i < srcList.length; i++) {
+        if (__violetFeatherCache[i]) continue
+        var im = srcList[i]
+        if (!im || !im.complete || !im.naturalWidth) continue
+        try {
+          var c = document.createElement('canvas')
+          c.width = im.naturalWidth; c.height = im.naturalHeight
+          var g = c.getContext('2d')
+          if (!g) continue
+          g.drawImage(im, 0, 0)
+          var id = g.getImageData(0, 0, c.width, c.height)
+          var d = id.data
+          for (var p = 0; p < d.length; p += 4) {
+            var a = d[p + 3]
+            if (a < 6) continue
+            var lum = (d[p] * 0.299 + d[p + 1] * 0.587 + d[p + 2] * 0.114) / 255
+            d[p] = Math.min(255, Math.round(198 + Math.pow(lum, 1.12) * 57))
+            d[p + 1] = Math.min(255, Math.round(84 + Math.pow(lum, 1.78) * 154))
+            d[p + 2] = Math.min(255, Math.round(204 + lum * 51))
+          }
+          g.putImageData(id, 0, 0)
+          __violetFeatherCache[i] = c
+        } catch (e) { /* 忽略 */ }
+      }
+      return __violetFeatherCache
+    }
+    var __violetMoonSprite = null
+    function getVioletMoonSprite() {
+      if (__violetMoonSprite) return __violetMoonSprite
+      var im = getDivineMoonSprite()
+      if (!im || !im.complete || !im.naturalWidth || typeof document === 'undefined') return null
+      try {
+        var c = document.createElement('canvas')
+        c.width = im.naturalWidth; c.height = im.naturalHeight
+        var g = c.getContext('2d')
+        if (!g) return null
+        g.drawImage(im, 0, 0)
+        var id = g.getImageData(0, 0, c.width, c.height)
+        var d = id.data
+        for (var p = 0; p < d.length; p += 4) {
+          var a = d[p + 3]
+          if (a < 6) continue
+          var lum = (d[p] * 0.299 + d[p + 1] * 0.587 + d[p + 2] * 0.114) / 255
+          d[p] = Math.min(255, Math.round(192 + Math.pow(lum, 1.18) * 63))
+          d[p + 1] = Math.min(255, Math.round(74 + Math.pow(lum, 1.82) * 160))
+          d[p + 2] = Math.min(255, Math.round(198 + lum * 57))
+        }
+        g.putImageData(id, 0, 0)
+        __violetMoonSprite = c
+      } catch (e) { return null }
+      return __violetMoonSprite
+    }
     // 冰雪主题专属外轨垂挂冰棱簇透明 WebP 精灵（8:00 左下 / 6:35 正底左 / 5:10 正底右 / 3:50 右下）
     var FROST_ICICLE_URIS = {
       bl: "data:image/webp;base64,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",
@@ -7853,19 +8259,22 @@ window.__ModuleLoader__.load({
           abyss:     { core0: '255,216,222', core1: '240,56,74',   core2: '148,22,42',   hi: '255,134,146', lo: '158,34,58',   line: '220,64,82',   ring: '212,52,70',   active: '255,84,100',  mem: '196,92,248',  speed: 0.14 },
           sakura:    { core0: '255,246,250', core1: '255,196,218', core2: '204,108,144', hi: '255,226,238', lo: '174,88,120',  line: '244,174,198', ring: '234,146,178', active: '255,186,210', mem: '248,194,216', speed: 0.13 },
           frost:     { core0: '244,252,255', core1: '176,230,255', core2: '78,162,216',  hi: '216,244,255', lo: '68,144,196',  line: '148,216,252', ring: '124,202,248', active: '168,232,255', mem: '194,236,255', speed: 0.13 },
+          violet:    { core0: '255,244,255', core1: '246,154,238', core2: '164,66,232',  hi: '252,202,248', lo: '176,84,248',  line: '234,142,252', ring: '238,118,220', active: '246,118,196', mem: '226,144,255', speed: 0.13 },
           error:     { core0: '255,232,232', core1: '255,78,78',   core2: '180,18,24',   hi: '255,126,126', lo: '239,44,54',   line: '245,74,78',   ring: '248,88,88',   active: '239,68,68',   mem: '248,113,113', speed: 0.28 }
         }
 
-        // 圣光 / 暗黑 / 粉樱 / 冰雪皮肤专属：懒缓存 128×128 十字/八芒星芒 Sprite + 16 种神圣铭文矢量字形 + 羽毛与微尘粒子种子
+        // 圣光 / 暗黑 / 粉樱 / 冰雪 / 粉紫皮肤专属：懒缓存 256×256 高清十字/八芒星芒 Sprite（适配 4K 高分屏无拉伸锯齿）+ 16 种神圣铭文矢量字形 + 羽毛与微尘粒子种子
         var divineFlareSprite = null
         var abyssFlareSprite = null
         var sakuraFlareSprite = null
         var frostFlareSprite = null
+        var violetFlareSprite = null
         function buildFlareSprite(c0, c1, c2, beamMid) {
           var sc = document.createElement('canvas')
-          sc.width = 128; sc.height = 128
+          sc.width = 256; sc.height = 256
           var g = sc.getContext('2d')
           if (g) {
+            g.scale(2, 2)
             var radG = g.createRadialGradient(64, 64, 0, 64, 64, 62)
             radG.addColorStop(0, 'rgba(' + c0 + ',1)')
             radG.addColorStop(0.14, 'rgba(' + c1 + ',0.78)')
@@ -7910,6 +8319,10 @@ window.__ModuleLoader__.load({
           if (mode === 'frost') {
             if (!frostFlareSprite) frostFlareSprite = buildFlareSprite('232,248,255', '142,218,255', '68,162,226', '166,228,255')
             return frostFlareSprite
+          }
+          if (mode === 'violet') {
+            if (!violetFlareSprite) violetFlareSprite = buildFlareSprite('255,236,254', '244,132,238', '166,62,232', '248,152,242')
+            return violetFlareSprite
           }
           if (!divineFlareSprite) divineFlareSprite = buildFlareSprite('255,254,248', '255,245,214', '231,207,155', '255,246,216')
           return divineFlareSprite
@@ -8016,6 +8429,7 @@ window.__ModuleLoader__.load({
         var abyssBlend = skinRef.current === 'abyss' ? 1 : 0
         var sakuraBlend = skinRef.current === 'sakura' ? 1 : 0
         var frostBlend = skinRef.current === 'frost' ? 1 : 0
+        var violetBlend = skinRef.current === 'violet' ? 1 : 0
         // 12 根分级景深白金羽毛（后景 5 + 中景 5 + 前景特写 2），刻意避开中心球核与右上任务栏
         var divineFeathers = [
           { sp: 0, back: true,  bx: 0.31, by: 0.16, sc: 0.30, vy: 0.011, swayA: 0.022, swayF: 0.42, rot0: -0.65, rotA: 0.16, rotF: 0.34, flipF: 0.48, ph: 0.3,  al: 0.62 },
@@ -8061,9 +8475,10 @@ window.__ModuleLoader__.load({
             delete glowCache[oldK]
           }
           var sc = document.createElement('canvas')
-          sc.width = 64; sc.height = 64
+          sc.width = 128; sc.height = 128
           var gctx = sc.getContext('2d')
           if (gctx) {
+            gctx.scale(2, 2)
             var g = gctx.createRadialGradient(32, 32, 0, 32, 32, 32)
             g.addColorStop(0, 'rgba(' + key + ',1)')
             g.addColorStop(0.42, 'rgba(' + key + ',0.32)')
@@ -8717,7 +9132,11 @@ window.__ModuleLoader__.load({
           cachedDpr = dpr
           var w = Math.max(160, Math.round(rect.width * dpr))
           var h = Math.max(160, Math.round(rect.height * dpr))
-          if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h }
+          if (canvas.width !== w || canvas.height !== h) {
+            canvas.width = w; canvas.height = h
+            ctx.imageSmoothingEnabled = true
+            try { ctx.imageSmoothingQuality = 'high' } catch (e) { /* 忽略 */ }
+          }
           sizeDirty = false
         }
         function onWinResize() { sizeDirty = true }
@@ -8755,30 +9174,35 @@ window.__ModuleLoader__.load({
           var isAbyssPill = skinRef.current === 'abyss'
           var isSakuraPill = skinRef.current === 'sakura'
           var isFrostPill = skinRef.current === 'frost'
-          ctx.fillStyle = isFrostPill
-            ? (active ? 'rgba(10,28,46,0.92)' : 'rgba(6,18,32,0.84)')
-            : isSakuraPill
-              ? (active ? 'rgba(38,16,26,0.92)' : 'rgba(24,10,17,0.84)')
-              : isAbyssPill
-                ? (active ? 'rgba(34,10,16,0.94)' : 'rgba(18,7,11,0.86)')
-                : isDivinePill
-                  ? (active ? 'rgba(28,22,14,0.92)' : 'rgba(18,14,10,0.82)')
-                  : (active ? 'rgba(6,22,38,0.9)' : 'rgba(6,16,28,0.76)')
+          var isVioletPill = skinRef.current === 'violet'
+          ctx.fillStyle = isVioletPill
+            ? (active ? 'rgba(38,12,48,0.92)' : 'rgba(22,8,30,0.84)')
+            : isFrostPill
+              ? (active ? 'rgba(10,28,46,0.92)' : 'rgba(6,18,32,0.84)')
+              : isSakuraPill
+                ? (active ? 'rgba(38,16,26,0.92)' : 'rgba(24,10,17,0.84)')
+                : isAbyssPill
+                  ? (active ? 'rgba(34,10,16,0.94)' : 'rgba(18,7,11,0.86)')
+                  : isDivinePill
+                    ? (active ? 'rgba(28,22,14,0.92)' : 'rgba(18,14,10,0.82)')
+                    : (active ? 'rgba(6,22,38,0.9)' : 'rgba(6,16,28,0.76)')
           ctx.strokeStyle = 'rgba(' + accentRgb + ',' + (active ? '0.84' : '0.46') + ')'
           ctx.lineWidth = Math.max(0.8, (sc > 1.15 ? 1.05 : 0.9) * padSc)
           ctx.beginPath()
           if (ctx.roundRect) ctx.roundRect(bx, by, bw, bh, 5.5 * padSc)
           else ctx.rect(bx, by, bw, bh)
           ctx.fill(); ctx.stroke()
-          ctx.fillStyle = isFrostPill
-            ? ((active || sc > 1.15) ? 'rgba(242,251,255,0.98)' : 'rgba(206,236,255,0.92)')
-            : isSakuraPill
-              ? ((active || sc > 1.15) ? 'rgba(255,244,248,0.98)' : 'rgba(248,214,226,0.92)')
-              : isAbyssPill
-                ? ((active || sc > 1.15) ? 'rgba(255,232,236,0.98)' : 'rgba(244,196,204,0.90)')
-                : isDivinePill
-                  ? ((active || sc > 1.15) ? 'rgba(255,250,236,0.98)' : 'rgba(242,226,188,0.90)')
-                  : ((active || sc > 1.15) ? 'rgba(246,252,255,0.98)' : 'rgba(224,242,254,0.88)')
+          ctx.fillStyle = isVioletPill
+            ? ((active || sc > 1.15) ? 'rgba(255,244,254,0.98)' : 'rgba(244,208,250,0.92)')
+            : isFrostPill
+              ? ((active || sc > 1.15) ? 'rgba(242,251,255,0.98)' : 'rgba(206,236,255,0.92)')
+              : isSakuraPill
+                ? ((active || sc > 1.15) ? 'rgba(255,244,248,0.98)' : 'rgba(248,214,226,0.92)')
+                : isAbyssPill
+                  ? ((active || sc > 1.15) ? 'rgba(255,232,236,0.98)' : 'rgba(244,196,204,0.90)')
+                  : isDivinePill
+                    ? ((active || sc > 1.15) ? 'rgba(255,250,236,0.98)' : 'rgba(242,226,188,0.90)')
+                    : ((active || sc > 1.15) ? 'rgba(246,252,255,0.98)' : 'rgba(224,242,254,0.88)')
           ctx.textBaseline = 'middle'
           ctx.fillText(text, bx + padX, y + 0.5)
           return { x: bx, y: by, w: bw, h: bh }
@@ -8851,13 +9275,14 @@ window.__ModuleLoader__.load({
           // 从容电影级唤醒曲线：启动 ~4.5s 渐进点亮（0.28），收尾 ~4.8s 缓退（0.25），受动效速度滑块统一调节
           var rampRate = targetEnergy > smoothEnergy ? 0.28 : 0.25
           smoothEnergy += (targetEnergy - smoothEnergy) * Math.min(1, dtAnim * rampRate)
+
           if (!memLockedNow) {
-            vertPhase += dtAnim * (0.52 + smoothEnergy * 0.32)
+            vertPhase += dtAnim * (0.52 + smoothEnergy * 0.36)
             coreWobblePhase += dtAnim * 0.24
           }
-          memFlowPhase += dtAnim * (0.28 + smoothEnergy * 0.18)
-          wsWavePhase += dtAnim * (0.85 + smoothEnergy * 0.75)
-          fanPhase += dtAnim * (0.24 + smoothEnergy * 0.14)
+          memFlowPhase += dtAnim * (0.28 + smoothEnergy * 0.20)
+          wsWavePhase += dtAnim * (0.85 + smoothEnergy * 0.80)
+          fanPhase += dtAnim * (0.24 + smoothEnergy * 0.16)
 
           // RGB 全通道平滑融色：始终跟随用户选的中枢皮肤颜色（仅 error 报错时切告警红）
           var targetPal = (phase === 'error')
@@ -8884,15 +9309,21 @@ window.__ModuleLoader__.load({
           frostBlend += ((skin === 'frost' ? 1 : 0) - frostBlend) * Math.min(1, dt * 3.2)
           if (frostBlend < 0.002) frostBlend = 0
           else if (frostBlend > 0.998) frostBlend = 1
-          var ornBlend = Math.max(divineBlend, abyssBlend, sakuraBlend, frostBlend)
-          var ornMode = (frostBlend >= divineBlend && frostBlend >= abyssBlend && frostBlend >= sakuraBlend)
-            ? 'frost'
-            : (sakuraBlend >= divineBlend && sakuraBlend >= abyssBlend)
-              ? 'sakura'
-              : (abyssBlend > divineBlend ? 'abyss' : 'divine')
+          violetBlend += ((skin === 'violet' ? 1 : 0) - violetBlend) * Math.min(1, dt * 3.2)
+          if (violetBlend < 0.002) violetBlend = 0
+          else if (violetBlend > 0.998) violetBlend = 1
+          var ornBlend = Math.max(divineBlend, abyssBlend, sakuraBlend, frostBlend, violetBlend)
+          var ornMode = (violetBlend >= divineBlend && violetBlend >= abyssBlend && violetBlend >= sakuraBlend && violetBlend >= frostBlend)
+            ? 'violet'
+            : (frostBlend >= divineBlend && frostBlend >= abyssBlend && frostBlend >= sakuraBlend)
+              ? 'frost'
+              : (sakuraBlend >= divineBlend && sakuraBlend >= abyssBlend)
+                ? 'sakura'
+                : (abyssBlend > divineBlend ? 'abyss' : 'divine')
           var isAbyss = ornMode === 'abyss'
           var isSakura = ornMode === 'sakura'
           var isFrost = ornMode === 'frost'
+          var isViolet = ornMode === 'violet'
 
           // ── 静止禅意呼吸 vs 运行深沉动态呼吸波形（约 4.3 秒一次完整起伏，饱满可见、不急促） ──
           var idleBreath = 0.5 + 0.5 * Math.sin(T * 0.72)
@@ -9201,8 +9632,8 @@ window.__ModuleLoader__.load({
             ctx.beginPath(); ctx.arc(cx, cy, coreDarkR, 0, TAU); ctx.fill()
           }
           var ambG = ctx.createRadialGradient(cx, cy, R * 0.1, cx, cy, R * (1.48 + breathVal * 0.22 * smoothEnergy))
-          ambG.addColorStop(0, 'rgba(' + pal.core2 + ',' + Math.min(0.62, (0.2 + breathVal * 0.14 * smoothEnergy) * visMul).toFixed(3) + ')')
-          ambG.addColorStop(0.54, 'rgba(' + pal.core2 + ',' + (0.06 * visMul).toFixed(3) + ')')
+          ambG.addColorStop(0, 'rgba(' + pal.core2 + ',' + Math.min(0.68, (0.2 + breathVal * 0.14 * smoothEnergy) * visMul).toFixed(3) + ')')
+          ambG.addColorStop(0.54, 'rgba(' + pal.core2 + ',' + Math.min(0.28, 0.06 * visMul).toFixed(3) + ')')
           ambG.addColorStop(1, 'rgba(0,0,0,0)')
           ctx.fillStyle = ambG
           ctx.beginPath(); ctx.arc(cx, cy, R * 1.75, 0, TAU); ctx.fill()
@@ -9222,8 +9653,8 @@ window.__ModuleLoader__.load({
               var mAl = ornBlend * edgeFade * tw * 0.72
               if (mAl <= 0.02) continue
               var mr = mt.sz * (dpr * 0.56)
-              var moteGlowRgb = isFrost ? '118,208,255' : isSakura ? '255,104,166' : isAbyss ? '240,68,82' : '246,222,166'
-              var moteCoreRgb = isFrost ? '228,248,255' : isSakura ? '255,180,214' : isAbyss ? '255,212,218' : '255,252,240'
+              var moteGlowRgb = isViolet ? '238,104,230' : isFrost ? '118,208,255' : isSakura ? '255,104,166' : isAbyss ? '240,68,82' : '246,222,166'
+              var moteCoreRgb = isViolet ? '255,226,252' : isFrost ? '228,248,255' : isSakura ? '255,180,214' : isAbyss ? '255,212,218' : '255,252,240'
               drawGlowDot(mpx, mpy, mr * 4.2, moteGlowRgb, mAl * 0.75)
               ctx.fillStyle = 'rgba(' + moteCoreRgb + ',' + Math.min(1, mAl * 1.15).toFixed(3) + ')'
               ctx.beginPath(); ctx.arc(mpx, mpy, Math.max(0.75, mr * 0.6), 0, TAU); ctx.fill()
@@ -9232,9 +9663,9 @@ window.__ModuleLoader__.load({
           }
           var drawDivineFeathers = function (backPass) {
             if (ornBlend <= 0.01) return
-            var sprites = isFrost ? getFrostFeatherSprites() : isSakura ? getSakuraFeatherSprites() : isAbyss ? getAbyssFeatherSprites() : getDivineFeatherSprites()
+            var sprites = isViolet ? getVioletFeatherSprites() : isFrost ? getFrostFeatherSprites() : isSakura ? getSakuraFeatherSprites() : isAbyss ? getAbyssFeatherSprites() : getDivineFeatherSprites()
             var baseDim = Math.min(w, h) * 0.14
-            var fGlowRgb = isFrost ? '124,208,255' : isSakura ? '255,114,172' : isAbyss ? '176,36,56' : '236,208,148'
+            var fGlowRgb = isViolet ? '234,106,228' : isFrost ? '124,208,255' : isSakura ? '255,114,172' : isAbyss ? '176,36,56' : '236,208,148'
             var fGlowMul = isAbyss ? 0.08 : 0.24
             var items = []
             for (var fi = 0; fi < divineFeathers.length; fi++) {
@@ -9278,7 +9709,7 @@ window.__ModuleLoader__.load({
                 var dw = dh * (iw / ih)
                 ctx.drawImage(img, -dw * 0.5, -dh * 0.5, dw, dh)
               } else {
-                ctx.fillStyle = isFrost ? 'rgba(202,238,255,0.86)' : isSakura ? 'rgba(255,164,202,0.88)' : isAbyss ? 'rgba(72,42,54,0.84)' : 'rgba(252,242,216,0.86)'
+                ctx.fillStyle = isViolet ? 'rgba(246,184,248,0.88)' : isFrost ? 'rgba(202,238,255,0.86)' : isSakura ? 'rgba(255,164,202,0.88)' : isAbyss ? 'rgba(72,42,54,0.84)' : 'rgba(252,242,216,0.86)'
                 ctx.beginPath()
                 ctx.ellipse(0, 0, it.sz * 0.17, it.sz * 0.46, 0.32, 0, TAU)
                 ctx.fill()
@@ -9293,17 +9724,17 @@ window.__ModuleLoader__.load({
             ctx.globalCompositeOperation = 'lighter'
             ctx.lineCap = 'round'
             ctx.lineJoin = 'round'
-            var dMul = ornBlend * Math.min(1.25, visMul * 0.64)
+            var dMul = ornBlend * Math.min(1.42, visMul * 0.64)
             // 按当前轨道半径 R（含视口尺寸与滚轮缩放 camCur.zoom）等比缩放外轨图案与星盘细节
             var ornScale = R / 300
-            // 统一星盘色板（圣光=香槟白金 / 暗黑=猩红玫瑰暗金 / 粉樱=樱粉玫瑰金 / 冰雪=浅蓝白极寒霜晶）
-            var cGlow = isFrost ? '96,196,248'  : isSakura ? '238,68,136'  : isAbyss ? '224,46,66' : '238,208,144'
-            var cLine = isFrost ? '136,214,255' : isSakura ? '255,108,166' : isAbyss ? '234,76,92' : '240,216,164'
-            var cDim  = isFrost ? '88,168,218'  : isSakura ? '208,68,124'  : isAbyss ? '194,54,72' : '232,206,152'
-            var cHi   = isFrost ? '184,234,255' : isSakura ? '255,138,188' : isAbyss ? '255,152,162' : '255,248,226'
-            var cHot  = isFrost ? '216,244,255' : isSakura ? '255,168,208' : isAbyss ? '255,222,226' : '255,252,238'
-            var cFill = isFrost ? '82,158,208'  : isSakura ? '216,58,122'  : isAbyss ? '164,34,52' : '196,162,98'
-            var cMask = isFrost ? 'rgba(4,10,18,0.88)' : isSakura ? 'rgba(12,5,9,0.88)' : isAbyss ? 'rgba(9,3,6,0.88)' : 'rgba(6,5,3,0.86)'
+            // 统一星盘色板（圣光=香槟白金 / 暗黑=猩红玫瑰暗金 / 粉樱=樱粉玫瑰金 / 冰雪=浅蓝白极寒霜晶 / 粉紫=霓虹粉紫星穹）
+            var cGlow = isViolet ? '228,84,218'  : isFrost ? '96,196,248'  : isSakura ? '238,68,136'  : isAbyss ? '224,46,66' : '238,208,144'
+            var cLine = isViolet ? '240,126,246' : isFrost ? '136,214,255' : isSakura ? '255,108,166' : isAbyss ? '234,76,92' : '240,216,164'
+            var cDim  = isViolet ? '176,84,216'  : isFrost ? '88,168,218'  : isSakura ? '208,68,124'  : isAbyss ? '194,54,72' : '232,206,152'
+            var cHi   = isViolet ? '252,188,246' : isFrost ? '184,234,255' : isSakura ? '255,138,188' : isAbyss ? '255,152,162' : '255,248,226'
+            var cHot  = isViolet ? '255,232,254' : isFrost ? '216,244,255' : isSakura ? '255,168,208' : isAbyss ? '255,222,226' : '255,252,238'
+            var cFill = isViolet ? '164,58,196'  : isFrost ? '82,158,208'  : isSakura ? '216,58,122'  : isAbyss ? '164,34,52' : '196,162,98'
+            var cMask = isViolet ? 'rgba(15,5,20,0.88)' : isFrost ? 'rgba(4,10,18,0.88)' : isSakura ? 'rgba(12,5,9,0.88)' : isAbyss ? 'rgba(9,3,6,0.88)' : 'rgba(6,5,3,0.86)'
             var slowDrift = T * 0.008
             var eps3 = 0.012
             // 辅助：在 3D 倾斜轨道平面上构造局部切线/径向投影矩阵（支持传入预计算 pCPre 避免重复投影）
@@ -10319,7 +10750,7 @@ window.__ModuleLoader__.load({
             }
 
             // ── 5) 左下大新月星盘仪（7:25）& 右下精致新月仪（4:40）：沿用原版贴图精灵 ──
-            var moonSprite = isFrost ? (getFrostMoonSprite() || getDivineMoonSprite()) : isSakura ? (getSakuraMoonSprite() || getDivineMoonSprite()) : isAbyss ? (getAbyssMoonSprite() || getDivineMoonSprite()) : getDivineMoonSprite()
+            var moonSprite = isViolet ? (getVioletMoonSprite() || getDivineMoonSprite()) : isFrost ? (getFrostMoonSprite() || getDivineMoonSprite()) : isSakura ? (getSakuraMoonSprite() || getDivineMoonSprite()) : isAbyss ? (getAbyssMoonSprite() || getDivineMoonSprite()) : getDivineMoonSprite()
             var moonSpecs = [
               { off: -0.735, r: 1.768, sz: 26.0, flipX: false, rot: 0.04, large: true },
               { off:  0.710, r: 1.764, sz: 19.5, flipX: true,  rot: -0.06, large: false }
@@ -10350,7 +10781,7 @@ window.__ModuleLoader__.load({
                 ctx.globalAlpha = clamp(mAl, 0, 1)
                 ctx.drawImage(moonSprite, -drawSz * 0.535, -drawSz * 0.435, drawSz, drawSz)
                 ctx.globalCompositeOperation = 'lighter'
-                ctx.globalAlpha = clamp(mAl * (isSakura ? 0.22 : isFrost ? 0.24 : 0.34) * mPulse, 0, 1)
+                ctx.globalAlpha = clamp(mAl * (isSakura ? 0.22 : (isFrost || isViolet) ? 0.24 : 0.34) * mPulse, 0, 1)
                 ctx.drawImage(moonSprite, -drawSz * 0.535, -drawSz * 0.435, drawSz, drawSz)
                 ctx.restore()
               } else {
@@ -10630,8 +11061,8 @@ window.__ModuleLoader__.load({
           var drawInnerSkillOrbit = function (frontOnly) {
             ctx.save()
             ctx.globalCompositeOperation = 'lighter'
-            drawOrbitRing3DBatched(R_SK_IN, 60, orbRX, orbRY, orbRZ, R, fov, cx, cy, skillRot, frontOnly, pal.active, (0.52 + smoothEnergy * 0.24) * visMul, 1.0 * lwMul * (dpr * 0.55), 1.5, 2.6, 5, 4)
-            drawOrbitRing3DBatched(R_SK_OUT, 60, orbRX, orbRY, orbRZ, R, fov, cx, cy, skillRot, frontOnly, pal.ring, (0.44 + smoothEnergy * 0.22) * visMul, 0.9 * lwMul * (dpr * 0.55), 1.5, 2.6, 4, 3)
+            drawOrbitRing3DBatched(R_SK_IN, 60, orbRX, orbRY, orbRZ, R, fov, cx, cy, skillRot, frontOnly, pal.active, Math.min(1.25, (0.52 + smoothEnergy * 0.24) * visMul), 1.0 * lwMul * (dpr * 0.55), 1.5, 2.6, 5, 4)
+            drawOrbitRing3DBatched(R_SK_OUT, 60, orbRX, orbRY, orbRZ, R, fov, cx, cy, skillRot, frontOnly, pal.ring, Math.min(1.2, (0.44 + smoothEnergy * 0.22) * visMul), 0.9 * lwMul * (dpr * 0.55), 1.5, 2.6, 4, 3)
             var skillMidR = (R_SK_IN + R_SK_OUT) * 0.5
             var sCount = Math.max(1, skillList.length)
             var sSlotSpan = TAU / sCount
@@ -10705,8 +11136,8 @@ window.__ModuleLoader__.load({
             ctx.globalCompositeOperation = 'lighter'
 
             // ── 一轨（1.24R~1.36R）：实时工具轨道（合批绘环，单圈从 96 次降为 3 次 stroke） ──
-            drawOrbitRing3DBatched(R_T1_IN, 84, orbRX, orbRY, orbRZ, R, fov, cx, cy, toolRot, frontOnly, ornBlend > 0.5 ? pal.hi : pal.active, (ornBlend > 0.5 ? 0.46 : (0.36 + smoothEnergy * 0.26)) * visMul, (ornBlend > 0.5 ? 0.92 : 1.05) * lwMul * (dpr * 0.55), 1.8, 3.1, 0, 0)
-            drawOrbitRing3DBatched(R_T1_OUT, 84, orbRX, orbRY, orbRZ, R, fov, cx, cy, toolRot, frontOnly, ornBlend > 0.5 ? pal.hi : pal.ring, (ornBlend > 0.5 ? 0.48 : (0.3 + smoothEnergy * 0.24)) * visMul, (ornBlend > 0.5 ? 0.92 : 0.85) * lwMul * (dpr * 0.55), 1.8, 3.1, ornBlend < 0.5 ? 6 : 0, 5)
+            drawOrbitRing3DBatched(R_T1_IN, 84, orbRX, orbRY, orbRZ, R, fov, cx, cy, toolRot, frontOnly, ornBlend > 0.5 ? pal.hi : pal.active, Math.min(1.25, (ornBlend > 0.5 ? 0.46 : (0.36 + smoothEnergy * 0.26)) * visMul), (ornBlend > 0.5 ? 0.92 : 1.05) * lwMul * (dpr * 0.55), 1.8, 3.1, 0, 0)
+            drawOrbitRing3DBatched(R_T1_OUT, 84, orbRX, orbRY, orbRZ, R, fov, cx, cy, toolRot, frontOnly, ornBlend > 0.5 ? pal.hi : pal.ring, Math.min(1.25, (ornBlend > 0.5 ? 0.48 : (0.3 + smoothEnergy * 0.24)) * visMul), (ornBlend > 0.5 ? 0.92 : 0.85) * lwMul * (dpr * 0.55), 1.8, 3.1, ornBlend < 0.5 ? 6 : 0, 5)
 
             // ── 第二排轨道（1.50R~1.66R）：HALOFLUX 四道校准圈（合批绘环） ──
             var rimSpecs = [
@@ -10828,7 +11259,7 @@ window.__ModuleLoader__.load({
                 var slotStartA = taCenter - tSlotSpan * 0.5
                 var subSpan = tSlotSpan / subN
                 var subGap = Math.min(0.011, subSpan * 0.16)
-                var tFillRgb = isFrost ? (tLit ? '176,232,255' : '74,142,188') : isSakura ? (tLit ? '248,176,204' : '168,88,120') : isAbyss ? (tLit ? '236,56,74' : '116,22,36') : (tLit ? '238,208,144' : '164,136,90')
+                var tFillRgb = isViolet ? (tLit ? '248,162,242' : '152,64,186') : isFrost ? (tLit ? '176,232,255' : '74,142,188') : isSakura ? (tLit ? '248,176,204' : '168,88,120') : isAbyss ? (tLit ? '236,56,74' : '116,22,36') : (tLit ? '238,208,144' : '164,136,90')
                 var tBorderRgb = tLit ? pal.core0 : pal.hi
                 for (var sbi2 = 0; sbi2 < subN; sbi2++) {
                   var sa0 = slotStartA + sbi2 * subSpan + subGap * 0.5
@@ -10951,13 +11382,15 @@ window.__ModuleLoader__.load({
               var wStrokeAl = ornBlend > 0.5
                 ? Math.min(1, wdf * (wLit ? 0.96 : 0.64) * visMul)
                 : Math.min(1, wdf * (wLit ? 0.95 : 0.42) * visMul)
-              var wPlaqueFill = isFrost
-                ? (wLit ? '176,232,255' : '78,148,196')
-                : isSakura
-                  ? (wLit ? '248,176,204' : '176,94,128')
-                  : isAbyss
-                    ? (wLit ? '236,56,74' : '124,26,42')
-                    : (wLit ? '236,204,138' : '184,152,98')
+              var wPlaqueFill = isViolet
+                ? (wLit ? '248,162,242' : '158,68,192')
+                : isFrost
+                  ? (wLit ? '176,232,255' : '78,148,196')
+                  : isSakura
+                    ? (wLit ? '248,176,204' : '176,94,128')
+                    : isAbyss
+                      ? (wLit ? '236,56,74' : '124,26,42')
+                      : (wLit ? '236,204,138' : '184,152,98')
               drawArcBand3D(
                 R_W2_IN + 0.012, R_W2_OUT - 0.012, wa0, wa1, 7,
                 orbRX, orbRY, orbRZ, R, fov, cx, cy,
@@ -11058,7 +11491,7 @@ window.__ModuleLoader__.load({
                 for (var ci2 = 0; ci2 < chats.length; ci2++) {
                   var ch = chats[ci2]
                   var caMid = wa0 + (ci2 + 0.5) * cSpan
-                  var cRad = 1.7565
+                  var cRad = R_W2_OUT + 0.0965
                   var cp = project3D(Math.cos(caMid) * cRad, 0, Math.sin(caMid) * cRad, orbRX, orbRY, orbRZ, R, fov, cx, cy)
                   var cRgb = ch.active ? pal.active : pal.ring
                   var cKey = 'chat:' + ch.sid
@@ -11127,7 +11560,7 @@ window.__ModuleLoader__.load({
                 ctx.strokeStyle = 'rgba(' + pal.active + ',0.22)'
                 ctx.lineWidth = Math.max(2.6, 3.6 * scAm)
                 ctx.stroke()
-                ctx.fillStyle = skin === 'frost' ? 'rgba(9,24,40,0.93)' : skin === 'sakura' ? 'rgba(30,13,21,0.93)' : skin === 'abyss' ? 'rgba(26,8,14,0.94)' : skin === 'divine' ? 'rgba(24,19,13,0.92)' : 'rgba(4,16,30,0.88)'
+                ctx.fillStyle = skin === 'violet' ? 'rgba(32,10,42,0.93)' : skin === 'frost' ? 'rgba(9,24,40,0.93)' : skin === 'sakura' ? 'rgba(30,13,21,0.93)' : skin === 'abyss' ? 'rgba(26,8,14,0.94)' : skin === 'divine' ? 'rgba(24,19,13,0.92)' : 'rgba(4,16,30,0.88)'
                 ctx.strokeStyle = 'rgba(' + pal.active + ',0.72)'
                 ctx.lineWidth = Math.max(0.9, 1.05 * scAm)
                 ctx.fill(); ctx.stroke()
@@ -11144,11 +11577,11 @@ window.__ModuleLoader__.load({
                   ctx.fillText(amHead, txAm, wsAmPt.y + 0.5)
                   var hOnlyW = ctx.measureText(amHead).width
                   ctx.font = '500 ' + fsAmStr + 'px ' + FONT
-                  ctx.fillStyle = skin === 'frost' ? 'rgba(186,226,248,0.74)' : skin === 'sakura' ? 'rgba(244,204,218,0.72)' : skin === 'abyss' ? 'rgba(240,180,192,0.68)' : skin === 'divine' ? 'rgba(232,214,174,0.68)' : 'rgba(200,225,245,0.62)'
+                  ctx.fillStyle = skin === 'violet' ? 'rgba(242,196,248,0.78)' : skin === 'frost' ? 'rgba(186,226,248,0.74)' : skin === 'sakura' ? 'rgba(244,204,218,0.72)' : skin === 'abyss' ? 'rgba(240,180,192,0.68)' : skin === 'divine' ? 'rgba(232,214,174,0.68)' : 'rgba(200,225,245,0.62)'
                   ctx.fillText(' · ', txAm + hOnlyW, wsAmPt.y + 0.5)
                 }
                 ctx.font = '500 ' + fsAmStr + 'px ' + FONT
-                ctx.fillStyle = skin === 'frost' ? 'rgba(242,251,255,0.96)' : skin === 'sakura' ? 'rgba(255,244,248,0.96)' : skin === 'abyss' ? 'rgba(255,234,238,0.96)' : skin === 'divine' ? 'rgba(255,250,236,0.96)' : 'rgba(244,251,255,0.96)'
+                ctx.fillStyle = skin === 'violet' ? 'rgba(255,244,254,0.96)' : skin === 'frost' ? 'rgba(242,251,255,0.96)' : skin === 'sakura' ? 'rgba(255,244,248,0.96)' : skin === 'abyss' ? 'rgba(255,234,238,0.96)' : skin === 'divine' ? 'rgba(255,250,236,0.96)' : 'rgba(244,251,255,0.96)'
                 ctx.fillText(amTail, txAm + headW, wsAmPt.y + 0.5)
                 ctx.restore()
               }
@@ -11176,7 +11609,7 @@ window.__ModuleLoader__.load({
           var proj = new Array(N)
           for (var vi = 0; vi < N; vi++) {
             var v = verts[vi]
-            // 运行态明显动态呼吸胀缩（+9.5% 球壳起伏 + 独立累计相位有机起伏，无高频猛抖）
+            // 运行态呼吸起伏（+9.5% 运行起伏，无高频猛抖）
             var dispScale = 0.4 + smoothEnergy * 0.78 + breathVal * 0.38 * smoothEnergy
             var disp = 1.0 + Math.sin(vertPhase * v.f1 + v.ph1) * v.amp * dispScale
               + Math.cos(vertPhase * v.f2 * 0.75 + v.ph2) * (v.amp * 0.32 * dispScale)
@@ -11224,10 +11657,10 @@ window.__ModuleLoader__.load({
           var coreR = R_CORE * coreScale
           var coreIdleDim = 0.60 + 0.40 * smoothEnergy
           var coreG = ctx.createRadialGradient(cx, cy, 0, cx, cy, coreR)
-          coreG.addColorStop(0.00, 'rgba(' + pal.core0 + ',' + Math.min(0.88, (0.62 * coreIdleDim + breathVal * 0.16 * smoothEnergy) * prefCore).toFixed(3) + ')')
-          coreG.addColorStop(0.24, 'rgba(' + pal.core1 + ',' + Math.min(0.82, (0.36 * coreIdleDim + breathVal * 0.18 * smoothEnergy) * prefCore).toFixed(3) + ')')
-          coreG.addColorStop(0.54, 'rgba(' + pal.core2 + ',' + Math.min(0.56, (0.14 * coreIdleDim + breathVal * 0.12 * smoothEnergy) * prefCore).toFixed(3) + ')')
-          coreG.addColorStop(0.84, 'rgba(' + pal.core2 + ',' + Math.min(0.16, 0.028 * coreIdleDim * prefCore).toFixed(3) + ')')
+          coreG.addColorStop(0.00, 'rgba(' + pal.core0 + ',' + Math.min(0.92, (0.62 * coreIdleDim + breathVal * 0.16 * smoothEnergy) * prefCore).toFixed(3) + ')')
+          coreG.addColorStop(0.24, 'rgba(' + pal.core1 + ',' + Math.min(0.86, (0.36 * coreIdleDim + breathVal * 0.18 * smoothEnergy) * prefCore).toFixed(3) + ')')
+          coreG.addColorStop(0.54, 'rgba(' + pal.core2 + ',' + Math.min(0.62, (0.14 * coreIdleDim + breathVal * 0.12 * smoothEnergy) * prefCore).toFixed(3) + ')')
+          coreG.addColorStop(0.84, 'rgba(' + pal.core2 + ',' + Math.min(0.20, 0.028 * coreIdleDim * prefCore).toFixed(3) + ')')
           coreG.addColorStop(1.00, 'rgba(0,0,0,0)')
           ctx.fillStyle = coreG
           ctx.beginPath(); ctx.arc(cx, cy, coreR, 0, TAU); ctx.fill()
@@ -11236,7 +11669,7 @@ window.__ModuleLoader__.load({
             ctx.globalCompositeOperation = 'lighter'
             var flareRad = R_CORE * (0.46 + idleBreath * 0.04 * (1 - smoothEnergy) + breathVal * 0.20 * smoothEnergy)
             var flareAlpha = (0.34 + (0.44 + breathVal * 0.16) * smoothEnergy) * prefCore
-            drawDivineFlare(cx, cy, flareRad, ornBlend * Math.min(0.94, flareAlpha), ornMode)
+            drawDivineFlare(cx, cy, flareRad, ornBlend * Math.min(0.96, flareAlpha), ornMode)
             ctx.restore()
           }
 
@@ -11405,7 +11838,7 @@ window.__ModuleLoader__.load({
             ctx.restore()
           }
 
-          // ── H2. 前景 3D 功能化外部轨道（第一排=工具 / 第二排=全部工作区+对话框；已移除球体外层 2D 校准实/虚线圆） ──
+          // ── H2. 前景 3D 功能化外部轨道（第一排=工具 / 第二排=全部工作区+对话框） ──
           drawDivineRuneRings(true)
           drawOuterOrbits(true)
           drawDivineFeathers(false)
@@ -11949,7 +12382,7 @@ window.__ModuleLoader__.load({
                 h('span', { className: 'dtb-memgraph-panel-title' }, '星轨设置'),
                 h('button', { type: 'button', className: 'dtb-memgraph-panel-icon', title: '收起', onClick: function () { if (props.onCloseSettings) props.onCloseSettings() } }, '\u00D7')),
               props.onChooseJarvisSkin ? h('div', { className: 'dtb-jv-mini-seg' },
-                [['divine', '圣光'], ['abyss', '暗黑'], ['sakura', '粉樱'], ['frost', '冰雪']].map(function (tk) {
+                [['divine', '圣光'], ['abyss', '暗黑'], ['sakura', '粉樱'], ['frost', '冰雪'], ['violet', '粉紫']].map(function (tk) {
                   return h('button', {
                     key: tk[0],
                     type: 'button',
@@ -12365,11 +12798,18 @@ window.__ModuleLoader__.load({
       if (projectId) body.projectId = projectId
       /* 中枢输入框选的模型/强度随需求一起送：服务端会落到 card_meta，
        * 启动时交给宿主，这样「中枢判定落卡」和「实际执行」是同一套设定。 */
-      if (model && model.provider && model.model) {
-        body.modelProvider = model.provider
-        body.modelId = model.model
+      if (model && model.mode === 'acp') {
+        body.mode = 'acp'
+        if (model.acpAgent) body.acpAgent = String(model.acpAgent)
+        if (model.acpModel) body.acpModel = String(model.acpModel)
+        if (model.acpEffort) body.acpEffort = String(model.acpEffort)
+      } else {
+        if (model && model.provider && model.model) {
+          body.modelProvider = model.provider
+          body.modelId = model.model
+        }
+        if (model && model.effort) body.modelEffort = model.effort
       }
-      if (model && model.effort) body.modelEffort = model.effort
       if (targetTaskId) {
         body.targetTaskId = targetTaskId
         body.intent = intent || 'append'
@@ -15708,7 +16148,7 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
       var jarvisLastTarget = _bjvl[0]
       var setJarvisLastTarget = _bjvl[1]
       function normalizeJarvisSkin(v) {
-        return (v === 'abyss' || v === 'sakura' || v === 'frost') ? v : 'divine'
+        return (v === 'abyss' || v === 'sakura' || v === 'frost' || v === 'violet') ? v : 'divine'
       }
       var _bjvsk = useState(function () {
         try { return normalizeJarvisSkin(localStorage.getItem('dtb-jarvis-skin')) } catch (e) { return 'divine' }
@@ -15903,15 +16343,15 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
         try { localStorage.setItem(BRAIN_THEME_KEY, value) } catch (error) { /* 页面内仍然生效 */ }
         /* 让同文档里的 DSH 右栏（工作区文件面板）跟着换肤 */
         try { document.documentElement.setAttribute('data-dtb-skin', value) } catch (error) { /* 非浏览器环境忽略 */ }
-        /* 切入圣光 / 暗黑 / 粉樱 / 冰雪工作台时，顺手把贾维斯 / 记忆星轨皮肤同步为对应主题，保持整站视觉统一 */
-        if (value === 'divine' || value === 'abyss' || value === 'sakura' || value === 'frost') {
+        /* 切入圣光 / 暗黑 / 粉樱 / 冰雪 / 粉紫工作台时，顺手把贾维斯 / 记忆星轨皮肤同步为对应主题，保持整站视觉统一 */
+        if (value === 'divine' || value === 'abyss' || value === 'sakura' || value === 'frost' || value === 'violet') {
           try { chooseJarvisSkin(value) } catch (error) { /* 忽略 */ }
         }
         /* 换肤后重新量一次右栏留白：贴纸风收进上面的空间，其余主题还原。 */
         try { tuneDshSidebarBar() } catch (error) { /* 忽略 */ }
       }
       function toggleBrainTheme() {
-        chooseBrainTheme(brainTheme === 'divine' ? 'abyss' : brainTheme === 'abyss' ? 'sakura' : brainTheme === 'sakura' ? 'frost' : 'divine')
+        chooseBrainTheme(brainTheme === 'divine' ? 'abyss' : brainTheme === 'abyss' ? 'sakura' : brainTheme === 'sakura' ? 'frost' : brainTheme === 'frost' ? 'violet' : 'divine')
       }
       /* 工作台左右分栏比例：左「会话详情」占多少，拖分隔条改，记住上次。 */
       var _bside = useState(function () {
@@ -16690,6 +17130,9 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
        * 动作，仍然先让人看清会波及哪些对话再点。 */
       var _bwsac = useState(null)
       var brainWsArchiveConfirm = _bwsac[0], setBrainWsArchiveConfirm = _bwsac[1]
+      /* 归档单个对话前的确认框（会话详情顶部「归档」按钮触发）：防止误点归档。 */
+      var _bsac = useState(null)
+      var brainSessionArchiveConfirm = _bsac[0], setBrainSessionArchiveConfirm = _bsac[1]
       /* 删除工作区前的确认框：null = 不显示；否则带上是哪个工作区、有几个对话
        * 会因此落到「未分组」。删除是移除宿主登记，比归档更进一步，必须先看清。 */
       var _bwsdc = useState(null)
@@ -17189,6 +17632,14 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
           clearInterval(sess.timerId)
           sess.timerId = null
         }
+        if (sess.vadTimer) {
+          clearInterval(sess.vadTimer)
+          sess.vadTimer = null
+        }
+        if (sess.vadCtx) {
+          try { sess.vadCtx.close() } catch (e) { /* ignore */ }
+          sess.vadCtx = null
+        }
         if (sess.stream) {
           try {
             sess.stream.getTracks().forEach(function (t) { try { t.stop() } catch (e) { /* ignore */ } })
@@ -17255,7 +17706,8 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
         }
       }
 
-      function toggleVoiceInput(target, textareaRef, applyTranscript) {
+      function toggleVoiceInput(target, textareaRef, applyTranscript, voiceOpts) {
+        var opts = voiceOpts || {}
         var cur = voiceSessionRef.current
         if (cur && cur.target === target) {
           if (cur.phase === 'recording') {
@@ -17280,6 +17732,8 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
           recorder: null,
           chunks: [],
           timerId: null,
+          vadTimer: null,
+          vadCtx: null,
           abortCtrl: null,
           cancelled: false,
           stopped: false
@@ -17344,6 +17798,10 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
                     setNotice('未识别到清晰语音')
                     return
                   }
+                  if (typeof opts.onAutoSubmit === 'function') {
+                    opts.onAutoSubmit(text)
+                    return
+                  }
                   var el = textareaRef && textareaRef.current
                   var selStart = el && typeof el.selectionStart === 'number' ? el.selectionStart : null
                   var selEnd = el && typeof el.selectionEnd === 'number' ? el.selectionEnd : null
@@ -17369,6 +17827,40 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
                 })
             }
             rec.start(250)
+            /* 可选静音自动停录（VAD）：仅在连续语音对话启用 vad 时监听麦克风能量。 */
+            if (opts.vad) {
+              try {
+                var VadAudioCtx = window.AudioContext || window.webkitAudioContext
+                if (VadAudioCtx) {
+                  var vadCtx = new VadAudioCtx()
+                  sess.vadCtx = vadCtx
+                  var vadSrc = vadCtx.createMediaStreamSource(stream)
+                  var analyser = vadCtx.createAnalyser()
+                  analyser.fftSize = 512
+                  vadSrc.connect(analyser)
+                  var pcm = new Float32Array(analyser.fftSize)
+                  var heardSpeech = false
+                  var silenceSince = 0
+                  sess.vadTimer = setInterval(function () {
+                    if (sess.cancelled || sess.stopped || sess.phase !== 'recording') return
+                    analyser.getFloatTimeDomainData(pcm)
+                    var sum = 0
+                    for (var vi = 0; vi < pcm.length; vi++) sum += pcm[vi] * pcm[vi]
+                    var rms = Math.sqrt(sum / pcm.length)
+                    var nowMs = Date.now()
+                    if (rms > 0.018) {
+                      heardSpeech = true
+                      silenceSince = 0
+                    } else if (heardSpeech && rms < 0.012) {
+                      if (!silenceSince) silenceSince = nowMs
+                      else if (nowMs - silenceSince >= 1600 && (nowMs - sess.startedAt) >= 900) {
+                        finishVoiceRecording(sess)
+                      }
+                    }
+                  }, 120)
+                }
+              } catch (e) { /* 忽略音频分析器不可用，退回基础录音 */ }
+            }
             sess.timerId = setInterval(function () {
               if (sess.cancelled || sess.phase !== 'recording') return
               var sec = Math.floor((Date.now() - sess.startedAt) / 1000)
@@ -17427,7 +17919,8 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
           onPointerDown: function (event) { event.preventDefault(); stopEvent(event) },
           onClick: function (event) {
             stopEvent(event)
-            toggleVoiceInput(o.target, o.textareaRef, o.applyTranscript)
+            if (typeof o.onBeforeRecord === 'function') o.onBeforeRecord()
+            toggleVoiceInput(o.target, o.textareaRef, o.applyTranscript, o.voiceOpts)
           }
         },
           isRec
@@ -18164,6 +18657,791 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
       var _ig2 = useState(false)
       var ingressBusy = _ig2[0]
       var setIngressBusy = _ig2[1]
+      /* 中枢双模式：'route'（一句话直投归口）| 'chat'（对话/双向语音：能答直接答，需 Agent 才派活） */
+      var _igm = useState(function () {
+        try { return localStorage.getItem('dsh.my-taskboard.ingressMode.v1') === 'chat' ? 'chat' : 'route' } catch (e) { return 'route' }
+      })
+      var ingressMode = _igm[0]
+      var setIngressModeState = _igm[1]
+      function setIngressMode(nextMode) {
+        var m = nextMode === 'chat' ? 'chat' : 'route'
+        setIngressModeState(m)
+        try { localStorage.setItem('dsh.my-taskboard.ingressMode.v1', m) } catch (e) { /* ignore */ }
+      }
+      /* 统一执行器/模型偏好：中枢直投（归口模式）、中枢聊天派单卡、微信落卡自定义弹窗三处共享 */
+      var SHARED_EXEC_PREFS_KEY = 'dsh.my-taskboard.execPrefs.v1'
+      function loadSharedExecPrefs() {
+        var def = {
+          execMode: 'native',
+          acpAgent: '',
+          acpModel: '',
+          acpEffort: '',
+          modelProvider: '',
+          modelId: '',
+          modelEffort: '',
+          hasSaved: false
+        }
+        try {
+          var raw = localStorage.getItem(SHARED_EXEC_PREFS_KEY) || localStorage.getItem('dsh.my-taskboard.pendingPickerPrefs.v1')
+          if (!raw) return def
+          var p = JSON.parse(raw)
+          if (!p || typeof p !== 'object') return def
+          return {
+            execMode: p.execMode === 'acp' ? 'acp' : 'native',
+            acpAgent: String(p.acpAgent || ''),
+            acpModel: String(p.acpModel || ''),
+            acpEffort: String(p.acpEffort || ''),
+            modelProvider: String(p.modelProvider || ''),
+            modelId: String(p.modelId || ''),
+            modelEffort: String(p.modelEffort || ''),
+            hasSaved: true
+          }
+        } catch (e) {
+          return def
+        }
+      }
+      var _sep = useState(function () { return loadSharedExecPrefs() })
+      var sharedExecPrefs = _sep[0]
+      var setSharedExecPrefs = _sep[1]
+      var sharedExecPrefsRef = useRef(sharedExecPrefs)
+      sharedExecPrefsRef.current = sharedExecPrefs
+      function updateSharedExecPrefs(patch) {
+        var base = sharedExecPrefsRef.current || loadSharedExecPrefs()
+        var next = {
+          execMode: (patch && patch.execMode !== undefined) ? (patch.execMode === 'acp' ? 'acp' : 'native') : base.execMode,
+          acpAgent: (patch && patch.acpAgent !== undefined) ? String(patch.acpAgent || '') : base.acpAgent,
+          acpModel: (patch && patch.acpModel !== undefined) ? String(patch.acpModel || '') : base.acpModel,
+          acpEffort: (patch && patch.acpEffort !== undefined) ? String(patch.acpEffort || '') : base.acpEffort,
+          modelProvider: (patch && patch.modelProvider !== undefined) ? String(patch.modelProvider || '') : base.modelProvider,
+          modelId: (patch && patch.modelId !== undefined) ? String(patch.modelId || '') : base.modelId,
+          modelEffort: (patch && patch.modelEffort !== undefined) ? String(patch.modelEffort || '') : base.modelEffort,
+          hasSaved: true
+        }
+        sharedExecPrefsRef.current = next
+        setSharedExecPrefs(next)
+        try { localStorage.setItem(SHARED_EXEC_PREFS_KEY, JSON.stringify(Object.assign({}, next, { savedAt: Date.now() }))) } catch (e) { /* ignore */ }
+        return next
+      }
+      var _jcm = useState([])
+      var jarvisChatMsgs = _jcm[0]
+      var setJarvisChatMsgs = _jcm[1]
+      var jarvisChatMsgsRef = useRef([])
+      jarvisChatMsgsRef.current = jarvisChatMsgs
+      var _jcb = useState(false)
+      var jarvisChatBusy = _jcb[0]
+      var setJarvisChatBusy = _jcb[1]
+      var _jcd = useState(null)
+      var jarvisChatDraft = _jcd[0]
+      var setJarvisChatDraft = _jcd[1]
+      var jarvisChatDraftRef = useRef(null)
+      jarvisChatDraftRef.current = jarvisChatDraft
+      var _jdp = useState({
+        open: false,
+        wsMode: 'pick',
+        wsQuery: '',
+        wsExpanded: {},
+        newWsName: '',
+        sessionMode: 'new',
+        targetSessionId: '',
+        targetSessionTitle: '',
+        sessQuery: '',
+        error: ''
+      })
+      var jarvisDraftPicker = _jdp[0]
+      var setJarvisDraftPicker = _jdp[1]
+      var jarvisDraftPickerRef = useRef(jarvisDraftPicker)
+      jarvisDraftPickerRef.current = jarvisDraftPicker
+      var _jcc = useState(false)
+      var jarvisChatContinuous = _jcc[0]
+      var setJarvisChatContinuous = _jcc[1]
+      var jarvisChatContinuousRef = useRef(false)
+      jarvisChatContinuousRef.current = jarvisChatContinuous
+      var _jcs = useState(false)
+      var jarvisSpeaking = _jcs[0]
+      var setJarvisSpeaking = _jcs[1]
+      var _jct = useState({ count: 0, tools: [] })
+      var jarvisChatTools = _jct[0]
+      var setJarvisChatTools = _jct[1]
+      var jarvisAudioRef = useRef({ audio: null, token: 0, abort: null, objectUrl: '', browserTts: false })
+      var jarvisChatListRef = useRef(null)
+      var jarvisChatDispatchingRef = useRef(false)
+
+      useEffect(function () {
+        if (ingressMode !== 'chat') return
+        var alive = true
+        hubFetch('/jarvis/chat/tools', { method: 'GET', timeoutMs: 8000 }).then(function (res) {
+          if (!alive || !res || !res.ok) return
+          var list = Array.isArray(res.tools) ? res.tools : []
+          setJarvisChatTools({ count: Number(res.count) || list.length, tools: list })
+        }).catch(function () { /* 忽略探测失败 */ })
+        return function () { alive = false }
+      }, [ingressMode])
+
+      function revokeJarvisObjectUrl() {
+        var curUrl = jarvisAudioRef.current.objectUrl
+        if (curUrl) {
+          jarvisAudioRef.current.objectUrl = ''
+          try { if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(curUrl) } catch (e) { /* ignore */ }
+        }
+      }
+
+      function stopJarvisSpeech() {
+        jarvisAudioRef.current.token += 1
+        if (jarvisAudioRef.current.abort) {
+          try { jarvisAudioRef.current.abort.abort() } catch (e) { /* ignore */ }
+          jarvisAudioRef.current.abort = null
+        }
+        var curAudio = jarvisAudioRef.current.audio
+        if (curAudio) {
+          try { curAudio.onplaying = null; curAudio.onended = null; curAudio.onerror = null; curAudio.pause(); curAudio.src = '' } catch (e) { /* ignore */ }
+          jarvisAudioRef.current.audio = null
+        }
+        jarvisAudioRef.current.browserTts = false
+        if (typeof window !== 'undefined' && window.__dshPilotBridge) {
+          window.__dshPilotBridge.audioElement = null
+          window.__dshPilotBridge.browserSynth = false
+          try { window.dispatchEvent(new CustomEvent('dsh-pilot:sync')) } catch (e) { /* ignore */ }
+        }
+        revokeJarvisObjectUrl()
+        try {
+          if (typeof window !== 'undefined' && window.speechSynthesis && typeof window.speechSynthesis.cancel === 'function') {
+            window.speechSynthesis.cancel()
+          }
+        } catch (e) { /* ignore */ }
+        setJarvisSpeaking(false)
+      }
+
+      useEffect(function () {
+        return function () { stopJarvisSpeech() }
+      }, [])
+
+      function speakJarvisReply(text, onDone, voiceOpts) {
+        var clean = String(text || '').trim()
+        stopJarvisSpeech()
+        if (!clean) {
+          if (typeof onDone === 'function') onDone()
+          return
+        }
+        var myToken = jarvisAudioRef.current.token
+        setJarvisSpeaking(true)
+
+        function fallbackBrowserTts() {
+          if (jarvisAudioRef.current.token !== myToken) return
+          try {
+            var synth = typeof window !== 'undefined' ? window.speechSynthesis : null
+            var Utter = typeof window !== 'undefined' ? window.SpeechSynthesisUtterance : null
+            if (!synth || !Utter) {
+              setJarvisSpeaking(false)
+              if (typeof onDone === 'function') onDone()
+              return
+            }
+            var utt = new Utter(clean)
+            utt.lang = 'zh-CN'
+            utt.rate = 1.08
+            jarvisAudioRef.current.browserTts = true
+            if (typeof window !== 'undefined' && window.__dshPilotBridge) {
+              window.__dshPilotBridge.audioElement = null
+              window.__dshPilotBridge.browserSynth = true
+              try { window.dispatchEvent(new CustomEvent('dsh-pilot:sync')) } catch (e) { /* ignore */ }
+            }
+            utt.onend = function () {
+              if (jarvisAudioRef.current.token !== myToken) return
+              jarvisAudioRef.current.browserTts = false
+              setJarvisSpeaking(false)
+              if (typeof onDone === 'function') onDone()
+            }
+            utt.onerror = function () {
+              if (jarvisAudioRef.current.token !== myToken) return
+              jarvisAudioRef.current.browserTts = false
+              setJarvisSpeaking(false)
+              if (typeof onDone === 'function') onDone()
+            }
+            synth.speak(utt)
+          } catch (e) {
+            if (jarvisAudioRef.current.token === myToken) {
+              setJarvisSpeaking(false)
+              if (typeof onDone === 'function') onDone()
+            }
+          }
+        }
+
+        function applyAudioRate(audio, rateHint) {
+          var raw = Number(rateHint)
+          if (!Number.isFinite(raw) || raw <= 0) {
+            try {
+              if (typeof window !== 'undefined' && window.__dshJarvisTts && typeof window.__dshJarvisTts.getPlaybackRate === 'function') {
+                raw = Number(window.__dshJarvisTts.getPlaybackRate())
+              }
+            } catch (e) { /* ignore */ }
+          }
+          var rate = Number.isFinite(raw) && raw > 0 ? Math.max(0.5, Math.min(2.5, raw)) : 1
+          try {
+            audio.preservesPitch = true
+            audio.mozPreservesPitch = true
+            audio.webkitPreservesPitch = true
+            audio.defaultPlaybackRate = rate
+            audio.playbackRate = rate
+          } catch (e) { /* ignore */ }
+        }
+
+        function playUrlsSequentially(urls, idx, rateHint) {
+          if (jarvisAudioRef.current.token !== myToken) return
+          if (!Array.isArray(urls) || idx >= urls.length) {
+            jarvisAudioRef.current.audio = null
+            revokeJarvisObjectUrl()
+            setJarvisSpeaking(false)
+            if (typeof onDone === 'function') onDone()
+            return
+          }
+          var nextUrl = urls[idx]
+          if (!nextUrl || typeof Audio === 'undefined') {
+            playUrlsSequentially(urls, idx + 1, rateHint)
+            return
+          }
+          var audio = new Audio(nextUrl)
+          audio.crossOrigin = 'anonymous'
+          applyAudioRate(audio, rateHint)
+          jarvisAudioRef.current.audio = audio
+          jarvisAudioRef.current.browserTts = false
+          function syncPilotAudio() {
+            if (typeof window !== 'undefined' && window.__dshPilotBridge) {
+              window.__dshPilotBridge.audioElement = jarvisAudioRef.current.audio
+              window.__dshPilotBridge.browserSynth = false
+            }
+            if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+              try { window.dispatchEvent(new CustomEvent('dsh-pilot:sync')) } catch (e) { /* ignore */ }
+            }
+          }
+          syncPilotAudio()
+          audio.onplaying = function () {
+            if (jarvisAudioRef.current.token !== myToken) return
+            syncPilotAudio()
+          }
+          audio.onended = function () { playUrlsSequentially(urls, idx + 1, rateHint) }
+          audio.onerror = function () {
+            if (idx === 0) {
+              revokeJarvisObjectUrl()
+              fallbackBrowserTts()
+            } else {
+              playUrlsSequentially(urls, idx + 1)
+            }
+          }
+          try {
+            var p = audio.play()
+            if (p && typeof p.catch === 'function') {
+              p.catch(function () {
+                revokeJarvisObjectUrl()
+                fallbackBrowserTts()
+              })
+            }
+          } catch (e) {
+            revokeJarvisObjectUrl()
+            fallbackBrowserTts()
+          }
+        }
+
+        function tryLegacyPluginTts() {
+          if (jarvisAudioRef.current.token !== myToken) return
+          var ttsUi = readLocalTtsUi() || {}
+          var ttsProvider = String(ttsUi.provider || 'edge-tts')
+          var ttsVoice = String((ttsUi.notify && ttsUi.notify.voice) || ttsUi.voice || 'zh-CN-XiaoxuanNeural')
+          var speakPayload = { text: clean, provider: ttsProvider, voice: ttsVoice }
+          if (ttsUi.custom && typeof ttsUi.custom === 'object') speakPayload.custom = ttsUi.custom
+          if (ttsUi.prosody && typeof ttsUi.prosody === 'object') speakPayload.prosody = ttsUi.prosody
+
+          fetch('/dsh-tts-api/speak', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(speakPayload),
+            signal: abortCtrl ? abortCtrl.signal : undefined
+          }).then(function (resp) {
+            if (!resp || !resp.ok) throw new Error('tts-http-' + (resp ? resp.status : 0))
+            return resp.json()
+          }).then(function (data) {
+            if (jarvisAudioRef.current.token !== myToken) return
+            if (data && typeof data.url === 'string' && data.url) {
+              playUrlsSequentially([data.url], 0)
+              return
+            }
+            if (data && Array.isArray(data.chunks) && data.chunks.length) {
+              var validUrls = data.chunks.filter(function (u) { return typeof u === 'string' && u })
+              if (validUrls.length) {
+                playUrlsSequentially(validUrls, 0)
+                return
+              }
+            }
+            fallbackBrowserTts()
+          }).catch(function () {
+            if (jarvisAudioRef.current.token !== myToken) return
+            fallbackBrowserTts()
+          })
+        }
+
+        // 优先走 dsh-jarvis-tts（复用用户在 TTS 插件中设置的当前音色 activePersonaId）；
+        // 若未装 dsh-jarvis-tts，自动回退旧版 dsh-plugin-tts（/dsh-tts-api/speak），最后才回退浏览器原生语音。
+        var abortCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null
+        jarvisAudioRef.current.abort = abortCtrl
+        var speakReq = { text: clean }
+        if (voiceOpts && voiceOpts.style) speakReq.style = String(voiceOpts.style).trim().slice(0, 120)
+        if (voiceOpts && voiceOpts.emotion) speakReq.emotion = String(voiceOpts.emotion).trim().toLowerCase().slice(0, 40)
+        fetch('/dsh-jarvis-tts/speak', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(speakReq),
+          signal: abortCtrl ? abortCtrl.signal : undefined
+        }).then(function (resp) {
+          if (!resp || !resp.ok) throw new Error('jarvis-tts-' + (resp ? resp.status : 0))
+          var ct = String(resp.headers && resp.headers.get ? (resp.headers.get('content-type') || '') : '').toLowerCase()
+          if (ct.indexOf('audio/') < 0 && ct.indexOf('application/octet-stream') < 0) {
+            throw new Error('jarvis-tts-not-audio')
+          }
+          var hdrRate = resp.headers && resp.headers.get ? Number(resp.headers.get('x-jarvis-playback-rate')) : NaN
+          return resp.blob().then(function (blob) { return { blob: blob, rate: hdrRate } })
+        }).then(function (resObj) {
+          var blob = resObj && resObj.blob
+          if (jarvisAudioRef.current.token !== myToken) return
+          if (!blob || blob.size < 64 || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
+            throw new Error('jarvis-tts-empty')
+          }
+          revokeJarvisObjectUrl()
+          var blobUrl = URL.createObjectURL(blob)
+          jarvisAudioRef.current.objectUrl = blobUrl
+          playUrlsSequentially([blobUrl], 0, resObj.rate)
+        }).catch(function () {
+          if (jarvisAudioRef.current.token !== myToken) return
+          tryLegacyPluginTts()
+        })
+      }
+
+      function resolveCanonicalChatWorkspaceId(rawId, rawTitle) {
+        var items = Array.isArray(workspaces) ? workspaces : []
+        var qId = String(rawId || '').trim()
+        var qTitle = String(rawTitle || '').trim().toLowerCase()
+        if (qId) {
+          for (var i = 0; i < items.length; i++) {
+            var w = items[i]
+            if (!w || !w.workspaceId) continue
+            if (w.workspaceId === qId || w.projectId === qId) return w.workspaceId
+            if (Array.isArray(w.nativeIds) && w.nativeIds.indexOf(qId) >= 0) return w.workspaceId
+          }
+        }
+        if (qTitle) {
+          for (var j = 0; j < items.length; j++) {
+            var w2 = items[j]
+            if (!w2 || !w2.workspaceId) continue
+            var lbl = String(wsLabel(w2.workspaceId) || w2.title || '').trim().toLowerCase()
+            var folder = w2.path ? String(w2.path).split(/[\\/]/).pop().toLowerCase() : ''
+            if (lbl === qTitle || (folder && folder === qTitle)) return w2.workspaceId
+          }
+        }
+        return qId
+      }
+
+      function buildJarvisChatCatalog() {
+        var wsSeen = {}
+        var wsOut = []
+        var items = Array.isArray(workspaces) ? workspaces : []
+        for (var wi = 0; wi < items.length; wi++) {
+          var w = items[wi]
+          var wid = w && (w.workspaceId || w.id)
+          if (!wid || w.archived || (brainArchives && brainArchives[wid]) || wsSeen[wid]) continue
+          wsSeen[wid] = 1
+          wsOut.push({
+            workspaceId: wid,
+            projectId: String(w.projectId || ''),
+            title: wsLabel(wid) || w.title || w.name || wid,
+            folder: w.path ? String(w.path).split(/[\\/]/).pop() : '',
+            rootPath: String(w.path || ''),
+            identity: String(w.description || '').slice(0, 140)
+          })
+        }
+        var agOut = (Array.isArray(acpAgents) ? acpAgents : []).map(function (ag) {
+          var id = String((ag && ag.id) || '')
+          var mods = acpModelChoices(id).map(function (m) {
+            return {
+              id: m.id,
+              name: m.name,
+              efforts: acpEffortChoices(id, m.id).map(function (e) { return e.id })
+            }
+          })
+          return { id: id, title: (ag && (ag.title || ag.name)) || id, models: mods }
+        }).filter(function (a) { return a.id })
+        var natOut = []
+        var groups = Array.isArray(modelGroups) ? modelGroups : []
+        for (var gi = 0; gi < groups.length; gi++) {
+          var g = groups[gi]
+          var gList = g && Array.isArray(g.models) ? g.models : []
+          for (var mi = 0; mi < gList.length; mi++) {
+            var mo = gList[mi]
+            if (!mo || !mo.id) continue
+            natOut.push({ provider: String(g.id || ''), providerName: String(g.name || g.id || ''), model: String(mo.id), label: String(mo.name || mo.id) })
+          }
+        }
+        return { workspaces: wsOut, agents: agOut, nativeModels: natOut }
+      }
+
+      function resetJarvisDraftPickerFor(wsId, autoOpen) {
+        var tree = buildPickerWorkspaceTree()
+        var exp = {}
+        if (wsId && tree && typeof tree.chainOf === 'function') {
+          var chain = tree.chainOf(wsId)
+          for (var ci = 0; ci < chain.length - 1; ci++) exp[chain[ci]] = true
+        }
+        setJarvisDraftPicker({
+          open: !!autoOpen,
+          wsMode: 'pick',
+          wsQuery: '',
+          wsExpanded: exp,
+          newWsName: '',
+          sessionMode: 'new',
+          targetSessionId: '',
+          targetSessionTitle: '',
+          sessQuery: '',
+          error: ''
+        })
+      }
+
+      function dispatchJarvisDraft(draftOverride) {
+        var draft = draftOverride || jarvisChatDraftRef.current
+        if (!draft || jarvisChatDispatchingRef.current) return
+        var dp = jarvisDraftPickerRef.current || {}
+        var promptText = String(draft.prompt || draft.title || '').trim()
+        if (!promptText) {
+          setNotice('任务内容不能为空')
+          return
+        }
+        var title = String(draft.title || promptText.split(/\r?\n/)[0] || '新任务').trim().slice(0, 500)
+        var attached = pendingFor('ingress').slice()
+
+        function markDraftHistoryDispatched(summaryMsg, speechMsg) {
+          setJarvisChatDraft(null)
+          setJarvisDraftPicker(function (prev) { return Object.assign({}, prev, { open: false, error: '' }) })
+          setJarvisChatMsgs(function (prev) {
+            var next = prev.map(function (msg) {
+              if (msg && msg.role === 'assistant' && msg.decision === 'dispatch') {
+                return Object.assign({}, msg, { decision: 'dispatched' })
+              }
+              return msg
+            })
+            return next.concat([{
+              id: 'jc-sys-' + Date.now().toString(36),
+              role: 'assistant',
+              decision: 'dispatched',
+              text: summaryMsg,
+              speech: speechMsg
+            }])
+          })
+        }
+
+        /* 1. 模式：新建子工作区 / 根工作区并落卡启动 */
+        if (dp.wsMode === 'new') {
+          var cleanName = String(dp.newWsName || '').replace(/[\\/:*?"<>|\r\n\t]/g, '').trim()
+          if (!cleanName) {
+            setJarvisDraftPicker(function (prev) { return Object.assign({}, prev, { open: true, error: '请输入新工作区的文件夹名称' }) })
+            return
+          }
+          var tree = buildPickerWorkspaceTree()
+          var parentObj = draft.workspaceId && tree && tree.byId ? tree.byId[draft.workspaceId] : null
+          var baseDir = (parentObj && !parentObj.isVirtual && parentObj.path) || cockpitRootDir || ''
+          if (!baseDir) {
+            setJarvisDraftPicker(function (prev) { return Object.assign({}, prev, { open: true, error: '尚未设置中枢根目录，请先选择一个父工作区' }) })
+            return
+          }
+          jarvisChatDispatchingRef.current = true
+          setJarvisDraftPicker(function (prev) { return Object.assign({}, prev, { error: '' }) })
+          fetch('/dsh-agent-cockpit/api/v1/create-subfolder', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ parentDir: baseDir, name: cleanName })
+          })
+            .then(function (r) { return r.json().catch(function () { return null }) })
+            .then(function (data) {
+              if (!data || !data.ok || !data.path) {
+                throw new Error((data && data.error) || '创建新工作区目录失败')
+              }
+              return registerChildWorkspacePath(parentObj && !parentObj.isVirtual ? parentObj.workspaceId : '', data.path)
+            })
+            .then(function (newWsId) {
+              jarvisChatDispatchingRef.current = false
+              if (!newWsId) throw new Error('工作区已创建但未获取到 workspaceId，请刷新后重试')
+              var nextDraft = Object.assign({}, draft, { workspaceId: newWsId, workspaceTitle: cleanName })
+              jarvisDraftPickerRef.current = Object.assign({}, dp, { wsMode: 'pick', sessionMode: 'new', targetSessionId: '', newWsName: '', open: false, error: '' })
+              setJarvisDraftPicker(jarvisDraftPickerRef.current)
+              dispatchJarvisDraft(nextDraft)
+            })
+            .catch(function (err) {
+              jarvisChatDispatchingRef.current = false
+              var msg = String((err && err.message) || err || '新建工作区失败')
+              setJarvisDraftPicker(function (prev) { return Object.assign({}, prev, { open: true, error: msg }) })
+              setNotice(msg)
+            })
+          return
+        }
+
+        var wsId = resolveCanonicalChatWorkspaceId(draft.workspaceId, draft.workspaceTitle)
+        if (!wsId) {
+          setJarvisDraftPicker(function (prev) { return Object.assign({}, prev, { open: true, error: '请先在上方选择一个目标工作区' }) })
+          setNotice('请先在派单确认卡中选择目标工作区')
+          return
+        }
+        var targetLabel = wsLabel(wsId) || draft.workspaceTitle || wsId
+
+        /* 2. 模式：追入已有会话 */
+        if (dp.sessionMode === 'pick') {
+          var targetSid = String(dp.targetSessionId || '').trim()
+          if (!targetSid) {
+            setJarvisDraftPicker(function (prev) { return Object.assign({}, prev, { open: true, error: '请选择一个已有会话，或切换为「新建会话」' }) })
+            return
+          }
+          jarvisChatDispatchingRef.current = true
+          var sessName = String(dp.targetSessionTitle || targetSid).slice(0, 48)
+          sendSessionFollowDirect(targetSid, promptText, attached)
+            .then(function () {
+              if (attached.length) clearPendingFiles('ingress')
+              jarvisChatDispatchingRef.current = false
+              markDraftHistoryDispatched(
+                '已追入「' + targetLabel + ' / ' + sessName + '」：' + title,
+                '已将指令追加到' + targetLabel + '的现有会话中。'
+              )
+              setNotice('已追入会话「' + sessName + '」：' + title.slice(0, 30))
+            })
+            .catch(function (err) {
+              jarvisChatDispatchingRef.current = false
+              var msg = '追入会话失败：' + String((err && err.message) || err)
+              setJarvisDraftPicker(function (prev) { return Object.assign({}, prev, { error: msg }) })
+              setNotice(msg)
+            })
+          return
+        }
+
+        /* 3. 默认模式：在选定工作区新建卡片并启动新会话 */
+        jarvisChatDispatchingRef.current = true
+        var isAcp = draft.mode === 'acp' || !!draft.acpAgent
+        var resolvedAcpAgent = isAcp ? String(draft.acpAgent || defaultAcpAgentId || '') : ''
+        updateSharedExecPrefs(isAcp
+          ? {
+              execMode: 'acp',
+              acpAgent: resolvedAcpAgent,
+              acpModel: String(draft.acpModel || ''),
+              acpEffort: String(draft.acpEffort || '')
+            }
+          : {
+              execMode: 'native',
+              modelProvider: String(draft.modelProvider || ''),
+              modelId: String(draft.modelId || ''),
+              modelEffort: String(draft.modelEffort || '')
+            })
+        var scheduleAt = Number.isFinite(Number(draft.scheduleAt)) && Number(draft.scheduleAt) > 0 ? Number(draft.scheduleAt) : 0
+        commit(function (prev) {
+          var next = addCard(prev, 'todo', title, wsId)
+          var list = []
+          for (var i = 0; i < next.columns.length; i++) {
+            if (next.columns[i].id === 'todo') list = next.columns[i].cards || []
+          }
+          var created = list.length ? list[list.length - 1] : null
+          if (!created) return next
+          var history = promptText && promptText !== title ? [newHistoryEntry('task', promptText)] : []
+          return patchCard(next, created.id, {
+            mode: isAcp ? 'acp' : '',
+            acpAgent: isAcp ? String(draft.acpAgent || defaultAcpAgentId || '') : '',
+            acpModel: isAcp ? String(draft.acpModel || '') : '',
+            acpEffort: isAcp ? String(draft.acpEffort || '') : '',
+            modelProvider: !isAcp ? String(draft.modelProvider || '') : '',
+            modelId: !isAcp ? String(draft.modelId || '') : '',
+            modelEffort: !isAcp ? String(draft.modelEffort || '') : '',
+            scheduleAt: scheduleAt,
+            history: history
+          })
+        })
+        var card = lastCardInColumn('todo')
+        if (!card) {
+          jarvisChatDispatchingRef.current = false
+          setNotice('创建派单任务失败')
+          return
+        }
+        var execDesc = isAcp
+          ? ((draft.acpAgent || 'ACP') + (draft.acpModel ? (' / ' + acpModelLabel(draft.acpAgent, draft.acpModel)) : ''))
+          : (draft.modelId || 'DSH 默认模型')
+        function finishDispatch() {
+          if (attached.length) {
+            if (pendingFor('ingress').length) movePendingFiles('ingress', card.id)
+            else {
+              var nextFiles = Object.assign({}, pendingFilesRef.current || {})
+              nextFiles[card.id] = (nextFiles[card.id] || []).concat(attached)
+              pendingFilesRef.current = nextFiles
+              setPendingFiles(nextFiles)
+            }
+          }
+          markDraftHistoryDispatched(
+            '已派发至「' + targetLabel + '」（' + execDesc + '）：' + title,
+            '已将任务派发给' + targetLabel + '执行。'
+          )
+          jarvisChatDispatchingRef.current = false
+          if (scheduleAt > 0) {
+            setNotice('已排定任务：' + title.slice(0, 30) + ' · ' + scheduleWhenText(scheduleAt))
+            return
+          }
+          var fresh = findCardById(card.id) || card
+          launchCard(fresh, attached.length ? attached : undefined)
+          setNotice('已派发任务至「' + targetLabel + '」并启动：' + title.slice(0, 30))
+        }
+        function failDispatch(err) {
+          commit(function (prev) { return removeCard(prev, card.id) })
+          jarvisChatDispatchingRef.current = false
+          setNotice('派发失败：' + String((err && err.message) || err))
+        }
+        if (hubState.mode !== 'hub') { finishDispatch(); return }
+        hubFlushWrites().then(function () {
+          if (hubState.tasks[card.id]) return null
+          return hubLoad(true)
+        }).then(function () {
+          if (!hubState.tasks[card.id]) throw new Error('未能同步到中枢，请检查中枢服务')
+          finishDispatch()
+        }).catch(failDispatch)
+      }
+
+      function startJarvisVoiceListening() {
+        stopJarvisSpeech()
+        toggleVoiceInput(
+          'jarvis-chat',
+          ingressTextareaRef,
+          function (recognized, selStart, selEnd, setCursor) {
+            setIngressText(function (prev) {
+              var inserted = voiceInsertAtCursor(prev, recognized, selStart, selEnd)
+              if (setCursor) setCursor(inserted.cursor)
+              return inserted.text
+            })
+          },
+          {
+            vad: !!jarvisChatContinuousRef.current,
+            onAutoSubmit: function (spokenText) {
+              sendJarvisChat(spokenText, { fromVoice: true })
+            }
+          }
+        )
+      }
+
+      function sendJarvisChat(overrideText, opts) {
+        var o = opts || {}
+        var rawText = typeof overrideText === 'string' ? overrideText : ingressText
+        var text = String(rawText || '').trim()
+        if (!text || jarvisChatBusy) return
+        stopJarvisSpeech()
+        if (typeof overrideText !== 'string') setIngressText('')
+        var userMsg = { id: 'jc-u-' + Date.now().toString(36), role: 'user', text: text }
+        var nextHistory = jarvisChatMsgsRef.current.concat([userMsg])
+        setJarvisChatMsgs(nextHistory)
+        setJarvisChatBusy(true)
+        setTimeout(function () {
+          var box = jarvisChatListRef.current
+          if (box) box.scrollTop = box.scrollHeight
+        }, 0)
+
+        var catalog = buildJarvisChatCatalog()
+        var modelRoute = ingressModel && ingressModel.provider && ingressModel.model
+          ? { provider: ingressModel.provider, model: ingressModel.model, effort: ingressEffort || '' }
+          : (ingressEffort ? { effort: ingressEffort } : null)
+        var historyPayload = nextHistory
+          .filter(function (m) { return m.role === 'user' || (m.role === 'assistant' && m.decision !== 'dispatched') })
+          .slice(-14)
+          .map(function (m) { return { role: m.role, text: m.text } })
+
+        hubFetch('/jarvis/chat', {
+          method: 'POST',
+          timeoutMs: 125000,
+          body: {
+            messages: historyPayload,
+            modelRoute: modelRoute,
+            workspaces: catalog.workspaces,
+            agents: catalog.agents,
+            nativeModels: catalog.nativeModels,
+            activeWorkspaceId: brainPick || '',
+            currentDraft: jarvisChatDraftRef.current || null,
+            persona: (typeof window !== 'undefined' && window.__dshPilotPersona) || null,
+            voiceMode: !!o.fromVoice
+          }
+        }).then(function (res) {
+          setJarvisChatBusy(false)
+          if (res && typeof res.availableToolCount === 'number') {
+            setJarvisChatTools({
+              count: res.availableToolCount,
+              tools: Array.isArray(res.availableTools) ? res.availableTools : []
+            })
+          }
+          var replyText = String((res && res.reply) || '好的。')
+          var speechText = String((res && res.speech) || replyText)
+          var decision = String((res && res.decision) || 'answer')
+          var botMsg = {
+            id: 'jc-a-' + Date.now().toString(36),
+            role: 'assistant',
+            text: replyText,
+            speech: speechText,
+            decision: decision,
+            usedTools: Array.isArray(res && res.usedTools) ? res.usedTools : [],
+            elapsedMs: res && res.elapsedMs
+          }
+          setJarvisChatMsgs(function (prev) { return prev.concat([botMsg]) })
+          var normalizedDraft = res && res.draft
+            ? (function () {
+                var cwid = resolveCanonicalChatWorkspaceId(res.draft.workspaceId, res.draft.workspaceTitle)
+                var merged = Object.assign({}, res.draft, {
+                  workspaceId: cwid,
+                  workspaceTitle: (cwid && wsLabel(cwid)) || res.draft.workspaceTitle || cwid
+                })
+                /* 若模型未显式指定执行器或模型，自动套用跨入口统一的默认执行器偏好 */
+                var sp = sharedExecPrefsRef.current
+                var modelExplicit = merged.mode === 'acp' || !!merged.acpAgent || !!merged.modelId
+                if (!modelExplicit && sp && sp.hasSaved) {
+                  if (sp.execMode === 'acp') {
+                    merged.mode = 'acp'
+                    merged.acpAgent = sp.acpAgent || defaultAcpAgentId || (Array.isArray(acpAgents) && acpAgents[0] && acpAgents[0].id) || ''
+                    merged.acpModel = sp.acpModel || ''
+                    merged.acpEffort = sp.acpEffort || ''
+                  } else if (sp.modelProvider && sp.modelId) {
+                    merged.mode = 'native'
+                    merged.modelProvider = sp.modelProvider
+                    merged.modelId = sp.modelId
+                    merged.modelEffort = sp.modelEffort || ''
+                  }
+                }
+                return merged
+              })()
+            : null
+          if (normalizedDraft) {
+            setJarvisChatDraft(normalizedDraft)
+            resetJarvisDraftPickerFor(normalizedDraft.workspaceId, !normalizedDraft.workspaceId)
+          }
+          setTimeout(function () {
+            var box = jarvisChatListRef.current
+            if (box) box.scrollTop = box.scrollHeight
+          }, 0)
+          if (decision === 'confirm_dispatch' && normalizedDraft && normalizedDraft.workspaceId) {
+            dispatchJarvisDraft(normalizedDraft)
+          }
+          var shouldSpeak = !!o.fromVoice
+          if (shouldSpeak) {
+            var curPilotP = (typeof window !== 'undefined' && window.__dshPilotPersona) || {}
+            var vStyle = String((res && res.voiceStyle) || curPilotP.voiceStyle || '').trim()
+            var vEmotion = String((res && res.voiceEmotion) || curPilotP.voiceEmotion || '').trim().toLowerCase()
+            speakJarvisReply(speechText, function () {
+              if (jarvisChatContinuousRef.current && decision !== 'confirm_dispatch') {
+                setTimeout(function () {
+                  if (jarvisChatContinuousRef.current && !voiceSessionRef.current) {
+                    startJarvisVoiceListening()
+                  }
+                }, 420)
+              }
+            }, { style: vStyle, emotion: vEmotion })
+          }
+        }).catch(function (err) {
+          setJarvisChatBusy(false)
+          var errMsg = '对话失败：' + String((err && err.message) || err)
+          setJarvisChatMsgs(function (prev) {
+            return prev.concat([{ id: 'jc-e-' + Date.now().toString(36), role: 'assistant', decision: 'error', text: errMsg }])
+          })
+          setNotice(errMsg)
+        })
+      }
       /* 来源页里的「微信来源 → 工作区」映射：候选只列微信插件已订阅的会话。 */
       var _igsc = useState([])
       var ingressSourceCands = _igsc[0]
@@ -19530,6 +20808,108 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
           .catch(function () {})
       }
 
+      /* ── 全 DSH 星舰驾驶员悬浮伙伴桥接（向 AI 娘桌宠提供主题、目录、实时模型与看板刷新） ── */
+      useEffect(function () {
+        if (typeof window === 'undefined') return
+        var activeModel = null
+        if (ingressModel && (ingressModel.model || ingressModel.provider)) {
+          activeModel = {
+            provider: ingressModel.provider || '',
+            model: ingressModel.model || ''
+          }
+        } else if (defaultModel && (defaultModel.model || defaultModel.provider)) {
+          activeModel = {
+            provider: defaultModel.provider || '',
+            model: defaultModel.model || ''
+          }
+        }
+        function buildRichPilotCatalog() {
+          var base = buildJarvisChatCatalog()
+          var tree = buildPickerWorkspaceTree()
+          var sessionsMap = {}
+          var wsList = []
+          var seen = {}
+          var treeIds = tree && tree.byId ? Object.keys(tree.byId) : []
+          for (var ti = 0; ti < treeIds.length; ti++) {
+            var node = tree.byId[treeIds[ti]]
+            if (!node || !node.workspaceId || node.isVirtual || seen[node.workspaceId]) continue
+            if (brainArchives && brainArchives[node.workspaceId]) continue
+            seen[node.workspaceId] = 1
+            var sess = sessionsForPickerWorkspace(node.workspaceId)
+            sessionsMap[node.workspaceId] = sess.map(function (s) {
+              return { sessionId: s.sessionId, title: s.title || s.sessionId, updatedAt: Number(s.updatedAt || 0) }
+            })
+            wsList.push({
+              workspaceId: node.workspaceId,
+              projectId: String(node.projectId || ''),
+              parentWorkspaceId: String(node.parentId || ''),
+              title: String(node.title || wsLabel(node.workspaceId) || node.workspaceId),
+              folder: node.path ? String(node.path).split(/[\\/]/).pop() : '',
+              path: String(node.path || '')
+            })
+          }
+          return {
+            workspaces: wsList.length ? wsList : base.workspaces,
+            agents: base.agents,
+            nativeModels: base.nativeModels,
+            sessionsByWorkspace: sessionsMap,
+            rootDir: String(cockpitRootDir || ''),
+            activeWorkspaceId: String(brainPick || ''),
+            defaultAcpAgentId: String(defaultAcpAgentId || '')
+          }
+        }
+        try {
+          var snapCat = buildRichPilotCatalog()
+          if (snapCat && (snapCat.workspaces.length || snapCat.agents.length || snapCat.nativeModels.length)) {
+            window.__dshPilotCatalogCache = snapCat
+          }
+        } catch (e) { /* ignore */ }
+
+        window.__dshPilotBridge = {
+          speaking: false,
+          listening: false,
+          transcribing: false,
+          thinking: !!ingressBusy,
+          continuous: false,
+          hasDraft: false,
+          alertCount: (Array.isArray(acpPending) ? acpPending.length : 0) + (pendingCount || 0),
+          subtitle: '',
+          skin: jarvisSkin || 'divine',
+          activeModel: activeModel,
+          activeWorkspaceId: String(brainPick || ''),
+          rootDir: String(cockpitRootDir || ''),
+          composerOpen: !!(jarvisOpen ? jarvisMiniComposer : brainComposerOpen),
+          audioElement: null,
+          browserSynth: false,
+          getCatalog: function () { return buildRichPilotCatalog() },
+          refreshBoard: function () {
+            if (hubState.mode === 'hub') {
+              hubLoad(true).then(function (snapshot) {
+                if (snapshot && hubState.onBoard) hubState.onBoard(snapshot)
+              }).catch(function () {})
+              refreshWorkspaceRegistry().catch(function () {})
+            }
+          },
+          toggleComposer: function () {
+            if (jarvisOpen) setJarvisMiniComposer(!jarvisMiniComposer)
+            else setBrainComposerOpen(!brainComposerOpen)
+          }
+        }
+        try { window.dispatchEvent(new CustomEvent('dsh-pilot:sync')) } catch (e) { /* ignore */ }
+      }, [
+        ingressBusy, jarvisSkin, jarvisOpen, jarvisMiniComposer, brainComposerOpen,
+        ingressModel, defaultModel, acpPending, pendingCount, brainPick, cockpitRootDir,
+        acpAgents, modelGroups, workspaceRegistryState, wsState, brainAliases, brainArchives
+      ])
+      useEffect(function () {
+        return function () {
+          if (typeof window !== 'undefined' && window.__dshPilotBridge) {
+            window.__dshPilotBridge = null
+            try { window.dispatchEvent(new CustomEvent('dsh-pilot:sync')) } catch (e) { /* ignore */ }
+          }
+        }
+      }, [])
+
       function toggleForward(next) {
         if (forwardBusy) return
         setForwardBusy(true)
@@ -19696,13 +21076,26 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
         setIngressBusy(true)
         if (!projectId && !createWorkspaceSpec) setIngressResult(null)
         var uploadPrep = createWorkspaceSpec ? encodeFilesToBase64(files) : Promise.resolve([])
+        var routeExec = sharedExecPrefsRef.current && sharedExecPrefsRef.current.execMode === 'acp'
+          ? {
+              mode: 'acp',
+              acpAgent: sharedExecPrefsRef.current.acpAgent || defaultAcpAgentId || (Array.isArray(acpAgents) && acpAgents[0] && acpAgents[0].id) || '',
+              acpModel: sharedExecPrefsRef.current.acpModel || '',
+              acpEffort: sharedExecPrefsRef.current.acpEffort || ''
+            }
+          : {
+              mode: 'native',
+              provider: ingressModel && ingressModel.provider,
+              model: ingressModel && ingressModel.model,
+              effort: ingressEffort
+            }
         uploadPrep.then(function (uploadedFiles) {
           return hubIngress(
             requestText,
             projectId,
             targetTaskId,
             intent,
-            { provider: ingressModel && ingressModel.provider, model: ingressModel && ingressModel.model, effort: ingressEffort },
+            routeExec,
             traceId,
             {
               attachments: fileHints,
@@ -19809,7 +21202,7 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
             hubLoad(true).then(function (snapshot) {
               if (snapshot && hubState.onBoard) hubState.onBoard(snapshot)
               if (!willLaunch) return
-              var fresh = findCardById(cardKey)
+              var fresh = (snapshot && findCardByIdIn(snapshot, cardKey)) || findCardById(cardKey)
               if (fresh) launchCard(fresh)
               else setNotice('已落卡，但板上还没同步出来；稍等片刻在「待执行任务」里点运行')
             }).catch(function () { /* 下一轮轮询会补上 */ })
@@ -20311,6 +21704,12 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
           .then(function (result) {
             var selection = result && result.selection
             setIngressModel(selection || null)
+            updateSharedExecPrefs({
+              execMode: 'native',
+              modelProvider: String((selection && selection.provider) || ''),
+              modelId: String((selection && selection.model) || ''),
+              modelEffort: String((selection && selection.effort) || '')
+            })
             setNotice(selection
               ? '中枢模型改为 ' + (modelLabel(selection.provider, selection.model) || selection.model)
                 + (selection.effort ? ' · ' + effortLabel(selection.effort, selection.provider, selection.model) : '')
@@ -20343,6 +21742,12 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
           var selection = result && result.selection
           setIngressModel(selection || null)
           setIngressEffort(String((selection && selection.effort) || ''))
+          updateSharedExecPrefs({
+            execMode: 'native',
+            modelProvider: String((selection && selection.provider) || current.provider || ''),
+            modelId: String((selection && selection.model) || current.model || ''),
+            modelEffort: String((selection && selection.effort) || '')
+          })
           setNotice(effort
             ? '强度改为 ' + effortLabel(effort, current && current.provider, current && current.model)
             : '强度已恢复模型默认')
@@ -20645,21 +22050,34 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
           })
       }
 
-      /* 待确认项：confirm 按候选落卡（可指定 projectId），reject 驳回（负面证据），
+      /* 待确认项：confirm 按候选落卡（可指定 projectId 与执行器/模型），reject 驳回（负面证据），
        * dismiss 已解决（中性收尾：不建卡、不留负面证据）。 */
-      function resolvePendingRow(row, action, projectId, candidate) {
+      function resolvePendingRow(row, action, projectId, candidate, execOpts) {
         if (sourcesBusy || !row) return
         setSourcesBusy(true)
         setSourcesError('')
         var isNewWs = action === 'confirm' && candidate && candidate.kind === 'new-workspace'
         var targetSessionId = (action === 'confirm' && candidate && candidate.targetSessionId) ? String(candidate.targetSessionId) : ''
+        var isAcpExec = action === 'confirm' && !targetSessionId && execOpts && execOpts.mode === 'acp'
         var stagedFiles = pendingFor('pending:' + row.id)
         var hasAttachedFiles = action === 'confirm' && stagedFiles.length > 0 && !isNewWs
         var prep = isNewWs ? encodeFilesToBase64(stagedFiles) : Promise.resolve([])
         prep.then(function (uploadedFiles) {
           var body = action === 'confirm'
-            ? (hasAttachedFiles ? { projectId: projectId || '', deferLaunch: true } : { projectId: projectId || '' })
+            ? ((hasAttachedFiles || isAcpExec) ? { projectId: projectId || '', deferLaunch: true } : { projectId: projectId || '' })
             : action === 'dismiss' ? {} : { note: '看板驳回' }
+          if (action === 'confirm' && !targetSessionId && execOpts && typeof execOpts === 'object') {
+            if (execOpts.mode === 'acp') {
+              body.mode = 'acp'
+              if (execOpts.acpAgent) body.acpAgent = String(execOpts.acpAgent)
+              if (execOpts.acpModel) body.acpModel = String(execOpts.acpModel)
+              if (execOpts.acpEffort) body.acpEffort = String(execOpts.acpEffort)
+            } else {
+              if (execOpts.modelProvider) body.modelProvider = String(execOpts.modelProvider)
+              if (execOpts.modelId) body.modelId = String(execOpts.modelId)
+              if (execOpts.modelEffort) body.modelEffort = String(execOpts.modelEffort)
+            }
+          }
           if (isNewWs) {
             body.createWorkspace = {
               path: candidate.path || '',
@@ -20709,7 +22127,7 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
                 hubLoad(true).then(function (snapshot) {
                   if (snapshot && hubState.onBoard) hubState.onBoard(snapshot)
                   if (!pendingWillLaunch) return
-                  var fresh = findCardById(confirmedKey)
+                  var fresh = (snapshot && findCardByIdIn(snapshot, confirmedKey)) || findCardById(confirmedKey)
                   if (fresh && !(fresh.sessionId && Number(fresh.launchedAt) > 0)) launchCard(fresh)
                   else if (!fresh) setNotice('已落卡，但板上还没同步出来；稍等片刻在「待执行任务」里点运行')
                 }).catch(function () { /* 下一轮轮询会补上 */ })
@@ -20890,6 +22308,39 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
         return ''
       }
 
+      var PENDING_PICKER_PREFS_KEY = 'dsh.my-taskboard.pendingPickerPrefs.v1'
+
+      function loadPendingPickerPrefs() {
+        try {
+          var raw = localStorage.getItem(PENDING_PICKER_PREFS_KEY)
+          if (!raw) return null
+          var parsed = JSON.parse(raw)
+          return parsed && typeof parsed === 'object' ? parsed : null
+        } catch (e) {
+          return null
+        }
+      }
+
+      function savePendingPickerPrefs(prefs) {
+        if (!prefs || typeof prefs !== 'object') return
+        try {
+          localStorage.setItem(PENDING_PICKER_PREFS_KEY, JSON.stringify({
+            wsMode: prefs.wsMode === 'new' ? 'new' : 'pick',
+            workspaceId: String(prefs.workspaceId || ''),
+            sessionMode: prefs.sessionMode === 'pick' ? 'pick' : 'new',
+            targetSessionId: String(prefs.targetSessionId || ''),
+            execMode: prefs.execMode === 'acp' ? 'acp' : 'native',
+            acpAgent: String(prefs.acpAgent || ''),
+            acpModel: String(prefs.acpModel || ''),
+            acpEffort: String(prefs.acpEffort || ''),
+            modelProvider: String(prefs.modelProvider || ''),
+            modelId: String(prefs.modelId || ''),
+            modelEffort: String(prefs.modelEffort || ''),
+            savedAt: Date.now()
+          }))
+        } catch (e) { /* ignore storage errors */ }
+      }
+
       function openPendingPicker(row) {
         if (!row) return
         if (pendingPicker && pendingPicker.row && pendingPicker.row.id === row.id) {
@@ -20897,21 +22348,69 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
           return
         }
         var tree = buildPickerWorkspaceTree()
+        var prefs = loadPendingPickerPrefs()
         var cands = Array.isArray(row.candidates) ? row.candidates : []
         var bestCand = cands.find(function (c) { return c && c.kind !== 'new-workspace' && Number(c.score) >= 0.5 && tree.findWorkspaceIdForCand(c) })
-        var defaultWsId = (bestCand && tree.findWorkspaceIdForCand(bestCand))
+
+        var savedWsId = prefs && prefs.workspaceId && tree.byId[prefs.workspaceId] && !tree.byId[prefs.workspaceId].isVirtual
+          ? prefs.workspaceId
+          : ''
+        var defaultWsId = savedWsId
+          || (bestCand && tree.findWorkspaceIdForCand(bestCand))
           || (brainPick && tree.byId[brainPick] && !tree.byId[brainPick].isVirtual ? brainPick : '')
           || ''
+        var defaultWsMode = prefs && prefs.wsMode === 'new' ? 'new' : 'pick'
+        var defaultSessMode = 'new'
+        var defaultSessId = ''
+        if (defaultWsMode === 'pick' && savedWsId && prefs && prefs.sessionMode === 'pick' && prefs.targetSessionId) {
+          var savedWsSessions = sessionsForPickerWorkspace(savedWsId)
+          if (savedWsSessions.some(function (s) { return s && s.sessionId === prefs.targetSessionId })) {
+            defaultSessMode = 'pick'
+            defaultSessId = prefs.targetSessionId
+          }
+        }
+        var initExpanded = {}
+        if (defaultWsId && typeof tree.chainOf === 'function') {
+          var chain = tree.chainOf(defaultWsId)
+          for (var ci = 0; ci < chain.length - 1; ci++) initExpanded[chain[ci]] = true
+        }
+
+        var sp = sharedExecPrefsRef.current
+        var execSrc = (sp && sp.hasSaved) ? sp : prefs
+        var initExecMode = execSrc && execSrc.execMode === 'acp' ? 'acp' : 'native'
+        var fallbackAcpAgent = defaultAcpAgentId || (Array.isArray(acpAgents) && acpAgents[0] && acpAgents[0].id) || ''
+        var initAcpAgent = (execSrc && execSrc.acpAgent) || (initExecMode === 'acp' ? fallbackAcpAgent : '')
+        var initAcpModel = (execSrc && execSrc.acpModel) || ''
+        var initAcpEffort = (execSrc && execSrc.acpEffort) || ''
+        var initModelProvider = execSrc
+          ? String(execSrc.modelProvider || '')
+          : String((ingressModel && ingressModel.provider) || '')
+        var initModelId = execSrc
+          ? String(execSrc.modelId || '')
+          : String((ingressModel && ingressModel.model) || '')
+        var initModelEffort = execSrc
+          ? String(execSrc.modelEffort || '')
+          : String(ingressEffort || '')
+
+        if (!modelGroups.length) loadCatalogs(true)
         setPendingPicker({
           row: row,
-          wsMode: 'pick',
+          wsMode: defaultWsMode,
           workspaceId: defaultWsId,
           wsQuery: '',
-          wsExpanded: {},
+          wsExpanded: initExpanded,
           newWsName: deriveDefaultNewWsName(row),
-          sessionMode: 'new',
-          targetSessionId: '',
+          sessionMode: defaultSessMode,
+          targetSessionId: defaultSessId,
           sessQuery: '',
+          execMode: initExecMode,
+          acpAgent: initAcpAgent,
+          acpModel: initAcpModel,
+          acpEffort: initAcpEffort,
+          modelProvider: initModelProvider,
+          modelId: initModelId,
+          modelEffort: initModelEffort,
+          restoredPrefs: !!(prefs || (sp && sp.hasSaved)),
           error: ''
         })
       }
@@ -20921,6 +22420,24 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
         if (!pk || !pk.row || sourcesBusy) return
         var row = pk.row
         var tree = buildPickerWorkspaceTree()
+        var isAcpExec = pk.execMode === 'acp'
+        var chosenAcpAgent = isAcpExec
+          ? String(pk.acpAgent || defaultAcpAgentId || (Array.isArray(acpAgents) && acpAgents[0] && acpAgents[0].id) || '')
+          : ''
+        var execOpts = isAcpExec
+          ? {
+              mode: 'acp',
+              acpAgent: chosenAcpAgent,
+              acpModel: String(pk.acpModel || ''),
+              acpEffort: String(pk.acpEffort || '')
+            }
+          : {
+              mode: 'native',
+              modelProvider: String(pk.modelProvider || ''),
+              modelId: String(pk.modelId || ''),
+              modelEffort: String(pk.modelEffort || '')
+            }
+
         if (pk.wsMode === 'new') {
           var name = String(pk.newWsName || '').replace(/[\\/:*?"<>|\r\n\t]/g, '').trim()
           if (!name) {
@@ -20936,6 +22453,21 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
           var sep = baseDir.indexOf('\\') >= 0 ? '\\' : '/'
           var cleanBase = baseDir.replace(/[\\/]+$/, '')
           var targetPath = cleanBase + sep + name
+          savePendingPickerPrefs(Object.assign({}, pk, {
+            workspaceId: parentObj ? parentObj.workspaceId : '',
+            sessionMode: 'new',
+            targetSessionId: '',
+            acpAgent: chosenAcpAgent
+          }))
+          updateSharedExecPrefs({
+            execMode: isAcpExec ? 'acp' : 'native',
+            acpAgent: chosenAcpAgent,
+            acpModel: String(pk.acpModel || ''),
+            acpEffort: String(pk.acpEffort || ''),
+            modelProvider: String(pk.modelProvider || ''),
+            modelId: String(pk.modelId || ''),
+            modelEffort: String(pk.modelEffort || '')
+          })
           setPendingPicker(Object.assign({}, pk, { error: '' }))
           resolvePendingRow(row, 'confirm', '', {
             kind: 'new-workspace',
@@ -20943,7 +22475,7 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
             title: name,
             parentWorkspaceId: parentObj ? parentObj.workspaceId : '',
             explicit: true
-          })
+          }, execOpts)
           return
         }
         var chosenWs = pk.workspaceId ? tree.byId[pk.workspaceId] : null
@@ -20957,6 +22489,21 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
           setPendingPicker(Object.assign({}, pk, { error: '请选择一个已有会话，或点击「新建会话」' }))
           return
         }
+        savePendingPickerPrefs(Object.assign({}, pk, {
+          workspaceId: chosenWs.workspaceId,
+          acpAgent: chosenAcpAgent
+        }))
+        if (pk.sessionMode !== 'pick') {
+          updateSharedExecPrefs({
+            execMode: isAcpExec ? 'acp' : 'native',
+            acpAgent: chosenAcpAgent,
+            acpModel: String(pk.acpModel || ''),
+            acpEffort: String(pk.acpEffort || ''),
+            modelProvider: String(pk.modelProvider || ''),
+            modelId: String(pk.modelId || ''),
+            modelEffort: String(pk.modelEffort || '')
+          })
+        }
         setPendingPicker(Object.assign({}, pk, { error: '' }))
         var pidPromise = chosenWs.projectId ? Promise.resolve(chosenWs.projectId) : hubEnsureProject(chosenWs.workspaceId)
         pidPromise.then(function (pid) {
@@ -20964,9 +22511,9 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
             resolvePendingRow(row, 'confirm', pid, {
               kind: 'session',
               targetSessionId: pk.targetSessionId
-            })
+            }, null)
           } else {
-            resolvePendingRow(row, 'confirm', pid, null)
+            resolvePendingRow(row, 'confirm', pid, null, execOpts)
           }
         }).catch(function (err) {
           setPendingPicker(function (prev) { return prev ? Object.assign({}, prev, { error: (err && err.message) || '注册目标工作区失败' }) : prev })
@@ -21015,10 +22562,20 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
           nextExp[id] = !!nextOpen
           setPendingPicker(Object.assign({}, pk, { wsExpanded: nextExp }))
         }
+        var pkIsAcp = pk.execMode === 'acp'
+        var pkAgentId = pk.acpAgent || defaultAcpAgentId || (Array.isArray(acpAgents) && acpAgents[0] && acpAgents[0].id) || ''
+        var pkAcpModels = pkIsAcp ? acpModelChoices(pkAgentId) : []
+        var pkAcpEfforts = pkIsAcp ? acpEffortChoices(pkAgentId, pk.acpModel || '') : []
+        var pkNativeVal = (pk.modelProvider && pk.modelId) ? (pk.modelProvider + '|' + pk.modelId) : ''
+        var pkExecLabel = pk.sessionMode === 'pick'
+          ? ''
+          : (pkIsAcp
+              ? (' · ACP(' + (pkAgentId || '默认') + (pk.acpModel ? ('/' + acpModelLabel(pkAgentId, pk.acpModel)) : '') + ')')
+              : (pk.modelId ? (' · ' + pk.modelId) : ' · 默认模型'))
         var summaryText = pk.wsMode === 'new'
-          ? ('新建：' + (cleanNewName || '未命名') + (curWs ? (' @ ' + curWs.title) : ' @ 中枢根目录'))
+          ? ('新建：' + (cleanNewName || '未命名') + (curWs ? (' @ ' + curWs.title) : ' @ 中枢根目录') + pkExecLabel)
           : (curWs
-              ? ('→ ' + curWs.title + ' · ' + (pk.sessionMode === 'pick' && pickedSessObj ? ('落入「' + pickedSessObj.title + '」') : '新建会话'))
+              ? ('→ ' + curWs.title + ' · ' + (pk.sessionMode === 'pick' && pickedSessObj ? ('落入「' + pickedSessObj.title + '」') : ('新建会话' + pkExecLabel)))
               : '请先选择目标工作区')
 
         return h('div', { className: 'dtb-pending-picker', onPointerDown: stopEvent, onWheel: stopEvent },
@@ -21229,6 +22786,90 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
                           })
                         : h('div', { className: 'dtb-pending-empty' },
                             wsSessions.length ? '没有匹配的会话' : '该工作区暂无未归档会话')))),
+
+          /* 3. 执行器与模型（与中枢输入器派单卡同一套控件，提交后自动记住上次偏好） */
+          h('div', { className: 'dtb-pending-picker-sec' },
+            h('div', { className: 'dtb-pending-picker-row' },
+              h('span', { className: 'dtb-pending-picker-lbl' }, '3. 执行器与模型'),
+              pk.restoredPrefs ? h('span', { className: 'dtb-pending-picker-badge' }, '已记住上次偏好') : null),
+            pk.wsMode === 'pick' && pk.sessionMode === 'pick'
+              ? h('div', { className: 'dtb-pending-picker-hint' }, '追入已有会话 · 沿用原会话执行器与模型')
+              : h('div', { className: 'dtb-jv-chat-draft-grid' },
+                  h('select', {
+                    className: 'dtb-src-select',
+                    value: pkIsAcp ? 'acp' : 'native',
+                    title: '执行模式',
+                    onChange: function (e) {
+                      var nextIsAcp = e.target.value === 'acp'
+                      setPendingPicker(Object.assign({}, pk, {
+                        execMode: nextIsAcp ? 'acp' : 'native',
+                        acpAgent: nextIsAcp ? (pk.acpAgent || defaultAcpAgentId || (acpAgents[0] && acpAgents[0].id) || '') : pk.acpAgent,
+                        error: ''
+                      }))
+                    }
+                  },
+                    h('option', { value: 'native' }, 'DSH 原生'),
+                    h('option', { value: 'acp' }, 'ACP / NTR')),
+                  pkIsAcp
+                    ? h('select', {
+                        className: 'dtb-src-select',
+                        value: pkAgentId,
+                        title: 'ACP Agent',
+                        onChange: function (e) {
+                          setPendingPicker(Object.assign({}, pk, { acpAgent: e.target.value, acpModel: '', acpEffort: '', error: '' }))
+                        }
+                      },
+                        (Array.isArray(acpAgents) && acpAgents.length ? acpAgents : [{ id: pkAgentId || 'agy', title: pkAgentId || 'ACP' }]).map(function (ag) {
+                          return h('option', { key: ag.id, value: ag.id }, ag.title || ag.id)
+                        }))
+                    : null,
+                  pkIsAcp
+                    ? h('select', {
+                        className: 'dtb-src-select',
+                        value: String(pk.acpModel || ''),
+                        title: 'ACP 模型',
+                        onChange: function (e) {
+                          setPendingPicker(Object.assign({}, pk, { acpModel: e.target.value, acpEffort: '', error: '' }))
+                        }
+                      },
+                        [h('option', { key: '__pk_acp_m_def__', value: '' }, '模型·默认')].concat(pkAcpModels.map(function (m) {
+                          return h('option', { key: m.id, value: m.id }, m.name || m.id)
+                        })))
+                    : h('select', {
+                        className: 'dtb-src-select',
+                        value: pkNativeVal,
+                        title: 'DSH 模型',
+                        onMouseDown: function () { if (!modelGroups.length) loadCatalogs(true) },
+                        onChange: function (e) {
+                          var v = e.target.value
+                          var at = v.indexOf('|')
+                          var pv = at > 0 ? v.slice(0, at) : ''
+                          var md = at > 0 ? v.slice(at + 1) : ''
+                          setPendingPicker(Object.assign({}, pk, { modelProvider: pv, modelId: md, modelEffort: '', error: '' }))
+                        }
+                      }, renderIngressModelOptions()),
+                  pkIsAcp
+                    ? (pkAcpEfforts.length
+                        ? h('select', {
+                            className: 'dtb-src-select',
+                            value: String(pk.acpEffort || ''),
+                            title: 'ACP 推理强度',
+                            onChange: function (e) {
+                              setPendingPicker(Object.assign({}, pk, { acpEffort: e.target.value, error: '' }))
+                            }
+                          },
+                            [h('option', { key: '__pk_acp_e_def__', value: '' }, '强度·默认')].concat(pkAcpEfforts.map(function (ef) {
+                              return h('option', { key: ef.id, value: ef.id }, ef.name || ef.id)
+                            })))
+                        : null)
+                    : h('select', {
+                        className: 'dtb-src-select',
+                        value: String(pk.modelEffort || ''),
+                        title: 'DSH 推理强度',
+                        onChange: function (e) {
+                          setPendingPicker(Object.assign({}, pk, { modelEffort: e.target.value, error: '' }))
+                        }
+                      }, effortOptions(pk.modelEffort, pk.modelProvider, pk.modelId)))),
 
           pk.error ? h('div', { className: 'dtb-pending-picker-err' }, pk.error) : null,
           h('div', { className: 'dtb-pending-picker-foot' },
@@ -22850,6 +24491,7 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
         if (!brainSessionMenu) return null
         var menu = brainSessionMenu
         return h('div', {
+          ref: bindPointMenuRef(menu.x, menu.y),
           className: 'dtb-menu',
           style: { left: menu.x + 'px', top: menu.y + 'px' },
           onPointerDown: stopEvent,
@@ -23147,6 +24789,7 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
         if (!brainNodeForkMenu) return null
         var menu = brainNodeForkMenu
         return h('div', {
+          ref: bindPointMenuRef(menu.x, menu.y),
           className: 'dtb-menu',
           style: { left: menu.x + 'px', top: menu.y + 'px' },
           onPointerDown: stopEvent,
@@ -23562,6 +25205,65 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
         ))
       }
 
+      function openBrainSessionArchiveConfirm(session) {
+        if (!session || !session.id) return
+        setBrainSessionArchiveConfirm({
+          sessionId: session.id,
+          title: String(session.title || '未命名会话'),
+          running: !!session.running,
+          busy: false,
+          error: ''
+        })
+      }
+
+      function confirmBrainSessionArchive() {
+        var pending = brainSessionArchiveConfirm
+        if (!pending || pending.busy) return
+        setBrainSessionArchiveConfirm(Object.assign({}, pending, { busy: true, error: '' }))
+        archiveBrainSession(pending.sessionId, false).then(function (ok) {
+          if (ok) {
+            setBrainSessionArchiveConfirm(null)
+            return
+          }
+          setBrainSessionArchiveConfirm(function (prev) {
+            return prev ? Object.assign({}, prev, { busy: false, error: '归档失败，请确认对话未在运行或稍后重试' }) : prev
+          })
+        })
+      }
+
+      /* 归档单个对话确认框：与归档工作区/修改标题共用 .dtb-brain-rename-layer 弹层。 */
+      function renderBrainSessionArchiveConfirm() {
+        var pending = brainSessionArchiveConfirm
+        if (!pending) return null
+        function cancel() { if (!pending.busy) setBrainSessionArchiveConfirm(null) }
+        return h('div', {
+          className: 'dtb-brain-rename-layer',
+          onPointerDown: function (event) { stopEvent(event); if (event.target === event.currentTarget) cancel() },
+          onClick: stopEvent, onWheel: stopEvent,
+          onContextMenu: function (event) { event.preventDefault(); event.stopPropagation() },
+          onKeyDown: function (event) {
+            if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); cancel() }
+          }
+        }, h('form', {
+          className: 'dtb-brain-rename dtb-ws-archive',
+          role: 'dialog', 'aria-modal': true, 'aria-label': '确认归档对话',
+          onSubmit: function (event) { event.preventDefault(); event.stopPropagation(); confirmBrainSessionArchive() }
+        },
+          h('strong', {}, '归档对话「' + pending.title + '」？'),
+          h('div', { className: 'dtb-brain-side-path' },
+            '归档后该对话将从列表、脑图与贾维斯视图中收起，不再继续接收追问；日志和检索记录仍保留，随时可在「归档」中恢复。'),
+          pending.running
+            ? h('div', { className: 'dtb-ws-archive-stat' }, '当前对话正在运行中，归档请求可能会被宿主拒绝，可等运行结束或停止后再归档。')
+            : null,
+          pending.error ? h('div', { className: 'dtb-brain-rename-error', role: 'alert' }, pending.error) : null,
+          h('div', { className: 'dtb-brain-rename-actions' },
+            h('button', { className: 'dtb-btn', type: 'button', disabled: pending.busy, onClick: cancel }, '取消'),
+            h('button', { className: 'dtb-btn primary', type: 'submit', disabled: pending.busy },
+              pending.busy ? '归档中…' : '确认归档')
+          )
+        ))
+      }
+
       useEffect(function () {
         function onDown(event) {
           if (event.target && event.target.closest && event.target.closest('.dtb-menu')) return
@@ -23798,6 +25500,7 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
         if (!jarvisMemMenu) return null
         var menu = jarvisMemMenu
         return h('div', {
+          ref: bindPointMenuRef(menu.x, menu.y),
           className: 'dtb-menu',
           style: { left: menu.x + 'px', top: menu.y + 'px' },
           onPointerDown: stopEvent,
@@ -23989,13 +25692,13 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
             }
             if (!node) {
               setNotice(parentId ? '已新建子工作区，但中枢尚未接管，层级未写入（可稍后在画布上拖动调整）' : '已新建工作区')
-              return null
+              return ws.workspaceId
             }
             if (parentId) rememberWorkspaceParent(node.workspaceId, parentId)
             if ((node.parentWorkspaceId || '') === (parentId || '')) {
               loadSkills()
               setNotice(parentId ? '已新建子工作区并挂到当前工作区下' : '已新建工作区')
-              return null
+              return node.workspaceId
             }
             return hubFetch('/workspaces/' + encodeURIComponent(node.workspaceId) + '/parent', {
               method: 'POST',
@@ -24005,10 +25708,11 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
               loadSkills()
               setNotice(parentId ? '已新建子工作区并挂到当前工作区下' : '已新建工作区')
               setTimeout(function () { refreshWorkspaceRegistry().catch(function () {}) }, 1200)
+              return node.workspaceId
             }, function (error) {
               setNotice('工作区已建好，但层级未写入中枢：' +
                 ((error && error.message) || '请在大脑页把该工作区拖到目标工作区上重试'))
-              return null
+              return node.workspaceId
             })
           })
         }).catch(function (error) {
@@ -25464,6 +27168,7 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
         if (!brainCoreMenu) return null
         var menu = brainCoreMenu
         return h('div', {
+          ref: bindPointMenuRef(menu.x, menu.y),
           className: 'dtb-menu dtb-core-menu',
           style: { left: menu.x + 'px', top: menu.y + 'px' },
           onPointerDown: stopEvent,
@@ -25497,6 +27202,7 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
         var hiddenSessions = !!brainHiddenSessions[menu.workspaceId]
         var menuDescendants = menu.descendants || 0
         return h('div', {
+          ref: bindPointMenuRef(menu.x, menu.y),
           className: 'dtb-menu',
           style: { left: menu.x + 'px', top: menu.y + 'px' },
           onPointerDown: stopEvent,
@@ -26512,20 +28218,532 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
         )
       }
 
+      function renderJarvisChatPanel() {
+        var draft = jarvisChatDraft
+        var dp = jarvisDraftPicker
+        var draftWsId = draft ? resolveCanonicalChatWorkspaceId(draft.workspaceId, draft.workspaceTitle) : ''
+        var draftTree = draft ? buildPickerWorkspaceTree() : null
+        var draftCurWsRaw = (draftTree && draftWsId) ? draftTree.byId[draftWsId] : null
+        var draftCurWs = draftCurWsRaw && !draftCurWsRaw.isVirtual ? draftCurWsRaw : null
+        var draftWsTitle = (draftCurWs && draftCurWs.title) || (draftWsId ? (wsLabel(draftWsId) || (draft && draft.workspaceTitle) || draftWsId) : '')
+        var draftChain = (draftTree && draftCurWs) ? draftTree.chainOf(draftCurWs.workspaceId) : []
+        var draftPathText = draftChain.length
+          ? draftChain.map(function (id) { return (draftTree.byId[id] && draftTree.byId[id].title) || id }).join(' / ')
+          : draftWsTitle
+        var draftWsRows = (draft && dp.open && draftTree)
+          ? brainPickerWorkspaceRows({
+              byId: draftTree.byId,
+              kids: draftTree.kids,
+              selectedId: draftCurWs ? draftCurWs.workspaceId : '',
+              expanded: dp.wsExpanded || {},
+              descCount: draftTree.descCount,
+              query: dp.wsQuery || ''
+            })
+          : []
+        var draftWsSessions = (draft && dp.wsMode === 'pick' && draftCurWs) ? sessionsForPickerWorkspace(draftCurWs.workspaceId) : []
+        var draftSessQuery = String(dp.sessQuery || '').trim().toLowerCase()
+        var draftVisibleSessions = draftSessQuery
+          ? draftWsSessions.filter(function (s) { return String(s.title || '').toLowerCase().indexOf(draftSessQuery) >= 0 })
+          : draftWsSessions
+        var draftPickedSess = dp.targetSessionId ? draftWsSessions.find(function (s) { return s.sessionId === dp.targetSessionId }) : null
+        var draftBaseDir = (draftCurWs && draftCurWs.path) || cockpitRootDir || ''
+        var draftSep = draftBaseDir.indexOf('\\') >= 0 ? '\\' : '/'
+        var draftCleanNewName = String(dp.newWsName || '').replace(/[\\/:*?"<>|\r\n\t]/g, '').trim()
+        var draftPreviewPath = draftBaseDir && draftCleanNewName
+          ? (draftBaseDir.replace(/[\\/]+$/, '') + draftSep + draftCleanNewName)
+          : draftBaseDir
+        var draftBtnLabel = dp.wsMode === 'new'
+          ? ('＋ 新建：' + (draftCleanNewName || '未命名') + (draftWsTitle ? (' @ ' + draftWsTitle) : ' @ 根目录'))
+          : (draftWsTitle
+              ? (draftWsTitle + (dp.sessionMode === 'pick' && draftPickedSess ? (' · 追入「' + draftPickedSess.title + '」') : ' · 新建会话'))
+              : '选择工作区…')
+        var draftCanDispatch = Boolean(
+          draft && String(draft.prompt || '').trim() && (
+            dp.wsMode === 'new'
+              ? (draftCleanNewName && draftBaseDir)
+              : (draftWsId && (dp.sessionMode !== 'pick' || dp.targetSessionId))
+          )
+        )
+        var draftActionLabel = dp.wsMode === 'new'
+          ? '新建工作区并派发'
+          : (dp.sessionMode === 'pick' ? '追入所选会话' : '立即派发并启动')
+        function toggleDraftPickerExpand(id, nextOpen) {
+          setJarvisDraftPicker(function (prev) {
+            var nextExp = Object.assign({}, prev.wsExpanded || {})
+            nextExp[id] = !!nextOpen
+            return Object.assign({}, prev, { wsExpanded: nextExp })
+          })
+        }
+        var draftIsAcp = !!(draft && (draft.mode === 'acp' || draft.acpAgent))
+        var draftAgentId = draftIsAcp ? String(draft.acpAgent || defaultAcpAgentId || '') : ''
+        var draftAcpModels = draftAgentId ? acpModelChoices(draftAgentId) : []
+        var draftAcpEfforts = draftAgentId ? acpEffortChoices(draftAgentId, draft && draft.acpModel) : []
+        var draftNativeVal = draft && draft.modelProvider && draft.modelId ? (draft.modelProvider + '|' + draft.modelId) : ''
+        return h('div', { ref: bindSpringPopRef({ y: 8, scale: 0.97 }), className: 'dtb-jv-chat-box', role: 'region', 'aria-label': 'JARVIS 文字对话与调度' },
+          h('div', { className: 'dtb-jv-chat-head' },
+            h('span', { className: 'dtb-jv-chat-title' },
+              boardUiIcon('sparkles', 13),
+              'JARVIS 对话',
+              jarvisChatTools.count > 0
+                ? h('span', {
+                    className: 'dtb-jv-chat-badge tool',
+                    title: '已加载 ' + jarvisChatTools.count + ' 个 DSH 聊天可用工具：' + (jarvisChatTools.tools || []).slice(0, 30).join(', ') + ((jarvisChatTools.tools || []).length > 30 ? '…' : '')
+                  }, jarvisChatTools.count + ' 工具')
+                : null,
+              jarvisChatBusy ? h('span', { className: 'dtb-jv-chat-badge' }, '思考中…') : null),
+            h('div', { className: 'dtb-jv-chat-controls' },
+              jarvisChatMsgs.length || draft
+                ? h('button', {
+                    type: 'button',
+                    className: 'dtb-jv-chat-chip',
+                    title: '清空当前对话记录与派单草案',
+                    onClick: function () {
+                      setJarvisChatMsgs([])
+                      setJarvisChatDraft(null)
+                      setJarvisDraftPicker(function (prev) { return Object.assign({}, prev, { open: false, error: '' }) })
+                    }
+                  }, boardUiIcon('trash', 11), h('span', {}, '清空'))
+                : null)),
+          h('div', { className: 'dtb-jv-chat-list', ref: jarvisChatListRef },
+            jarvisChatMsgs.length === 0
+              ? h('div', { className: 'dtb-jv-chat-empty' }, '平时的问题可直接文字提问，中枢思考后直接回复；需要动手改代码/查项目时再沟通确认，一键派给指定工作区与 Agent 模型。')
+              : jarvisChatMsgs.map(function (m) {
+                  var badgeText = m.decision === 'dispatch' ? '待派发'
+                    : (m.decision === 'confirm_dispatch' || m.decision === 'dispatched') ? '已派发'
+                    : m.decision === 'cancelled' ? '已放弃'
+                    : m.decision === 'clarify' ? '需求沟通'
+                    : m.decision === 'error' ? '异常'
+                    : '直接回复'
+                  var badgeCls = 'dtb-jv-chat-badge' +
+                    (m.decision === 'dispatch' ? ' dispatch'
+                      : (m.decision === 'confirm_dispatch' || m.decision === 'dispatched') ? ' done'
+                      : m.decision === 'cancelled' ? ' cancelled'
+                      : '')
+                  return h('div', { key: m.id, className: 'dtb-jv-chat-msg ' + m.role },
+                    m.role === 'assistant'
+                      ? h('div', { className: 'dtb-jv-chat-msg-meta' },
+                          h('span', { className: badgeCls }, badgeText),
+                          Array.isArray(m.usedTools) && m.usedTools.length
+                            ? (function () {
+                                var grouped = []
+                                var byName = Object.create(null)
+                                for (var ui = 0; ui < m.usedTools.length; ui++) {
+                                  var ut = m.usedTools[ui]
+                                  if (!ut || !ut.name) continue
+                                  var g = byName[ut.name]
+                                  if (!g) {
+                                    g = { name: ut.name, count: 0, totalMs: 0, hasErr: false }
+                                    byName[ut.name] = g
+                                    grouped.push(g)
+                                  }
+                                  g.count += 1
+                                  g.totalMs += Number(ut.elapsedMs || 0)
+                                  if (ut.ok === false) g.hasErr = true
+                                }
+                                return grouped.map(function (g, gi) {
+                                  return h('span', {
+                                    key: 'ut-' + gi,
+                                    className: 'dtb-jv-chat-badge tool' + (g.hasErr ? ' err' : ''),
+                                    title: '已调用工具 ' + g.name + (g.count > 1 ? (' ×' + g.count) : '') + (g.totalMs ? ('（共 ' + (g.totalMs / 1000).toFixed(1) + 's）') : '')
+                                  }, g.count > 1 ? (g.name + ' ×' + g.count) : g.name)
+                                })
+                              })()
+                            : null,
+                          m.elapsedMs ? h('span', { style: { whiteSpace: 'nowrap', flexShrink: 0 } }, (m.elapsedMs / 1000).toFixed(1) + 's') : null)
+                      : null,
+                    h('div', {}, m.text))
+                })),
+          draft
+            ? h('div', { className: 'dtb-jv-chat-draft' },
+                h('div', { className: 'dtb-jv-chat-draft-head' },
+                  h('span', {}, '派单确认卡 · 确认无误后点击派发'),
+                  h('button', {
+                    type: 'button',
+                    className: 'dtb-jv-chat-chip',
+                    onClick: function () {
+                      setJarvisChatDraft(null)
+                      setJarvisDraftPicker(function (prev) { return Object.assign({}, prev, { open: false, error: '' }) })
+                      setJarvisChatMsgs(function (prev) {
+                        var changed = false
+                        var next = prev.map(function (msg) {
+                          if (msg && msg.role === 'assistant' && msg.decision === 'dispatch') {
+                            changed = true
+                            return Object.assign({}, msg, { decision: 'cancelled' })
+                          }
+                          return msg
+                        })
+                        return changed ? next : prev
+                      })
+                    }
+                  }, '放弃')),
+                h('div', { className: 'dtb-jv-chat-draft-grid' },
+                  h('button', {
+                    type: 'button',
+                    className: 'dtb-jv-draft-wsbtn' + (dp.open ? ' on' : ''),
+                    title: draftPathText ? ('目标工作区：' + draftPathText + '（点击展开树形搜索 / 选已有会话 / 新建工作区）') : '点击展开工作区与会话选择器',
+                    'aria-expanded': dp.open ? 'true' : 'false',
+                    onClick: function () {
+                      setJarvisDraftPicker(function (prev) { return Object.assign({}, prev, { open: !prev.open, error: '' }) })
+                    }
+                  },
+                    h('span', { className: 'dtb-jv-draft-wsbtn-txt' }, draftBtnLabel),
+                    h('span', { 'aria-hidden': 'true', style: { flex: 'none', opacity: 0.78 } }, dp.open ? '▴' : '▾')),
+                  dp.sessionMode === 'pick'
+                    ? h('span', { className: 'dtb-pending-picker-hint', style: { marginLeft: '2px' } }, '追入已有会话 · 沿用原会话执行器与模型')
+                    : [
+                        h('select', {
+                          key: 'draft-mode',
+                          className: 'dtb-src-select',
+                          value: draftIsAcp ? 'acp' : 'native',
+                          title: '执行模式',
+                          onChange: function (e) {
+                            var nextIsAcp = e.target.value === 'acp'
+                            var nextAg = nextIsAcp ? (draft.acpAgent || sharedExecPrefs.acpAgent || defaultAcpAgentId || (acpAgents[0] && acpAgents[0].id) || '') : ''
+                            updateSharedExecPrefs({ execMode: nextIsAcp ? 'acp' : 'native', acpAgent: nextAg || sharedExecPrefs.acpAgent })
+                            setJarvisChatDraft(function (prev) {
+                              if (!prev) return prev
+                              return Object.assign({}, prev, {
+                                mode: nextIsAcp ? 'acp' : 'native',
+                                acpAgent: nextIsAcp ? nextAg : '',
+                                acpModel: nextIsAcp ? (prev.acpModel || sharedExecPrefs.acpModel || '') : '',
+                                acpEffort: nextIsAcp ? (prev.acpEffort || sharedExecPrefs.acpEffort || '') : ''
+                              })
+                            })
+                          }
+                        },
+                          h('option', { value: 'native' }, 'DSH 原生'),
+                          h('option', { value: 'acp' }, 'ACP / NTR')),
+                        draftIsAcp
+                          ? h('select', {
+                              key: 'draft-acp-agent',
+                              className: 'dtb-src-select',
+                              value: draftAgentId,
+                              title: 'ACP Agent',
+                              onChange: function (e) {
+                                var nextAg = e.target.value
+                                updateSharedExecPrefs({ execMode: 'acp', acpAgent: nextAg, acpModel: '', acpEffort: '' })
+                                setJarvisChatDraft(function (prev) {
+                                  return prev ? Object.assign({}, prev, { acpAgent: nextAg, acpModel: '', acpEffort: '' }) : prev
+                                })
+                              }
+                            },
+                              (Array.isArray(acpAgents) && acpAgents.length ? acpAgents : [{ id: draftAgentId || 'agy', title: draftAgentId || 'ACP' }]).map(function (ag) {
+                                return h('option', { key: ag.id, value: ag.id }, ag.title || ag.id)
+                              }))
+                          : null,
+                        draftIsAcp
+                          ? h('select', {
+                              key: 'draft-acp-model',
+                              className: 'dtb-src-select',
+                              value: String(draft.acpModel || ''),
+                              title: 'ACP 模型',
+                              onChange: function (e) {
+                                var nextM = e.target.value
+                                updateSharedExecPrefs({ execMode: 'acp', acpAgent: draftAgentId, acpModel: nextM, acpEffort: '' })
+                                setJarvisChatDraft(function (prev) {
+                                  return prev ? Object.assign({}, prev, { acpModel: nextM, acpEffort: '' }) : prev
+                                })
+                              }
+                            },
+                              [h('option', { key: '__acp_m_def__', value: '' }, '模型·默认')].concat(draftAcpModels.map(function (m) {
+                                return h('option', { key: m.id, value: m.id }, m.name || m.id)
+                              })))
+                          : h('select', {
+                              key: 'draft-native-model',
+                              className: 'dtb-src-select',
+                              value: draftNativeVal,
+                              title: 'DSH 模型',
+                              onMouseDown: function () { if (!modelGroups.length) loadCatalogs(true) },
+                              onChange: function (e) {
+                                var v = e.target.value
+                                var at = v.indexOf('|')
+                                var pv = at > 0 ? v.slice(0, at) : ''
+                                var md = at > 0 ? v.slice(at + 1) : ''
+                                updateSharedExecPrefs({ execMode: 'native', modelProvider: pv, modelId: md, modelEffort: '' })
+                                setJarvisChatDraft(function (prev) {
+                                  return prev ? Object.assign({}, prev, { modelProvider: pv, modelId: md, modelEffort: '' }) : prev
+                                })
+                              }
+                            }, renderIngressModelOptions()),
+                        draftIsAcp
+                          ? (draftAcpEfforts.length
+                              ? h('select', {
+                                  key: 'draft-acp-effort',
+                                  className: 'dtb-src-select',
+                                  value: String(draft.acpEffort || ''),
+                                  title: 'ACP 推理强度',
+                                  onChange: function (e) {
+                                    var nextE = e.target.value
+                                    updateSharedExecPrefs({ execMode: 'acp', acpAgent: draftAgentId, acpModel: String(draft.acpModel || ''), acpEffort: nextE })
+                                    setJarvisChatDraft(function (prev) { return prev ? Object.assign({}, prev, { acpEffort: nextE }) : prev })
+                                  }
+                                },
+                                  [h('option', { key: '__acp_e_def__', value: '' }, '强度·默认')].concat(draftAcpEfforts.map(function (ef) {
+                                    return h('option', { key: ef.id, value: ef.id }, ef.name || ef.id)
+                                  })))
+                              : null)
+                          : h('select', {
+                              key: 'draft-native-effort',
+                              className: 'dtb-src-select',
+                              value: String(draft.modelEffort || ''),
+                              title: 'DSH 推理强度',
+                              onChange: function (e) {
+                                var nextE = e.target.value
+                                updateSharedExecPrefs({ execMode: 'native', modelProvider: String(draft.modelProvider || ''), modelId: String(draft.modelId || ''), modelEffort: nextE })
+                                setJarvisChatDraft(function (prev) { return prev ? Object.assign({}, prev, { modelEffort: nextE }) : prev })
+                              }
+                            }, effortOptions(draft.modelEffort, draft.modelProvider, draft.modelId))
+                      ]),
+                dp.open
+                  ? h('div', { className: 'dtb-pending-picker', onPointerDown: stopEvent, onWheel: stopEvent },
+                      h('div', { className: 'dtb-pending-modebar', role: 'tablist', 'aria-label': '落卡方式' },
+                        h('button', {
+                          type: 'button',
+                          role: 'tab',
+                          'aria-selected': dp.wsMode === 'pick' ? 'true' : 'false',
+                          className: 'dtb-pending-modebtn' + (dp.wsMode === 'pick' ? ' on' : ''),
+                          onClick: function () {
+                            setJarvisDraftPicker(function (prev) { return Object.assign({}, prev, { wsMode: 'pick', error: '' }) })
+                          }
+                        }, '落到已有工作区'),
+                        h('button', {
+                          type: 'button',
+                          role: 'tab',
+                          'aria-selected': dp.wsMode === 'new' ? 'true' : 'false',
+                          className: 'dtb-pending-modebtn create' + (dp.wsMode === 'new' ? ' on' : ''),
+                          onClick: function () {
+                            setJarvisDraftPicker(function (prev) {
+                              return Object.assign({}, prev, { wsMode: 'new', sessionMode: 'new', targetSessionId: '', targetSessionTitle: '', error: '' })
+                            })
+                          }
+                        }, '＋ 新建工作区')),
+                      h('div', { className: 'dtb-pending-picker-sec' },
+                        h('div', { className: 'dtb-pending-picker-row' },
+                          h('span', { className: 'dtb-pending-picker-lbl' },
+                            dp.wsMode === 'new' ? '1. 新建位置（点选父工作区，不选则建在根目录）' : '1. 目标工作区'),
+                          draftCurWs ? h('span', { className: 'dtb-pending-picker-badge' }, draftCurWs.title) : null),
+                        (draftPathText || dp.wsMode === 'new')
+                          ? h('div', { className: 'dtb-pending-picked' },
+                              h('span', { className: 'dtb-pending-picked-text', title: draftPathText || '中枢根目录' },
+                                (dp.wsMode === 'new' ? '父目录：' : '已选：') + (draftPathText || '中枢根目录')),
+                              draftCurWs && dp.wsMode === 'new'
+                                ? h('button', {
+                                    type: 'button',
+                                    className: 'dtb-pending-picked-clear',
+                                    title: '改为直接建在中枢根目录',
+                                    'aria-label': '清除父工作区',
+                                    onClick: function () {
+                                      setJarvisChatDraft(function (prev) { return prev ? Object.assign({}, prev, { workspaceId: '', workspaceTitle: '' }) : prev })
+                                      setJarvisDraftPicker(function (prev) { return Object.assign({}, prev, { error: '' }) })
+                                    }
+                                  }, '×')
+                                : null)
+                          : null,
+                        h('div', { className: 'dtb-pending-searchwrap' },
+                          h('span', { 'aria-hidden': 'true' }, '⌕'),
+                          h('input', {
+                            type: 'text',
+                            className: 'dtb-pending-search',
+                            placeholder: '搜索工作区（跨层/空格分词）…',
+                            'aria-label': '搜索目标工作区',
+                            value: dp.wsQuery || '',
+                            onChange: function (e) {
+                              var val = e.target.value
+                              setJarvisDraftPicker(function (prev) { return Object.assign({}, prev, { wsQuery: val, error: '' }) })
+                            }
+                          }),
+                          dp.wsQuery
+                            ? h('button', {
+                                type: 'button',
+                                className: 'dtb-pending-search-clear',
+                                title: '清空搜索',
+                                onClick: function () { setJarvisDraftPicker(function (prev) { return Object.assign({}, prev, { wsQuery: '' }) }) }
+                              }, '×')
+                            : null),
+                        h('div', { className: 'dtb-pending-tree', role: 'menu', 'aria-label': '选择工作区' },
+                          draftWsRows.length
+                            ? draftWsRows.map(function (wrow) {
+                                var isSel = !wrow.isVirtual && draftCurWs && wrow.id === draftCurWs.workspaceId
+                                var padLeft = wrow.depth > 0 ? (7 + wrow.depth * 14) : 7
+                                return h('div', {
+                                  key: 'jdp-ws-' + wrow.id,
+                                  role: 'menuitemradio',
+                                  'aria-checked': isSel ? 'true' : 'false',
+                                  className: 'dtb-pending-row' + (wrow.isVirtual ? ' virtual' : '') + (isSel ? ' on' : ''),
+                                  style: { paddingLeft: padLeft + 'px' },
+                                  title: wrow.path ? (wrow.path + ' / ' + wrow.title) : wrow.title,
+                                  onClick: function (event) {
+                                    stopEvent(event)
+                                    if (wrow.isVirtual) {
+                                      toggleDraftPickerExpand(wrow.id, !wrow.expanded)
+                                      return
+                                    }
+                                    setJarvisChatDraft(function (prev) {
+                                      return prev ? Object.assign({}, prev, { workspaceId: wrow.id, workspaceTitle: wrow.title || wsLabel(wrow.id) || wrow.id }) : prev
+                                    })
+                                    setJarvisDraftPicker(function (prev) {
+                                      return Object.assign({}, prev, { wsQuery: '', sessionMode: 'new', targetSessionId: '', targetSessionTitle: '', sessQuery: '', error: '' })
+                                    })
+                                  }
+                                },
+                                  wrow.hasChildren
+                                    ? h('button', {
+                                        type: 'button',
+                                        className: 'dtb-pending-toggle' + (wrow.expanded ? ' open' : ''),
+                                        title: wrow.expanded ? '收起子工作区' : '展开子工作区',
+                                        'aria-expanded': wrow.expanded ? 'true' : 'false',
+                                        onPointerDown: stopEvent,
+                                        onClick: function (event) {
+                                          stopEvent(event)
+                                          toggleDraftPickerExpand(wrow.id, !wrow.expanded)
+                                        }
+                                      }, '▸')
+                                    : h('span', { className: 'dtb-pending-toggle-pad', 'aria-hidden': 'true' }),
+                                  h('span', { className: 'dtb-pending-row-main' },
+                                    h('span', { className: 'dtb-pending-row-title' }, wrow.title),
+                                    wrow.path ? h('span', { className: 'dtb-pending-row-sub' }, wrow.path) : null),
+                                  wrow.count > 0 ? h('span', { className: 'dtb-pending-row-meta' }, String(wrow.count)) : null,
+                                  isSel ? h('span', { className: 'dtb-pending-row-check', 'aria-hidden': 'true' }, '✓') : null)
+                              })
+                            : h('div', { className: 'dtb-pending-empty' }, '没有匹配的工作区')),
+                        dp.wsMode === 'new'
+                          ? h('div', { className: 'dtb-pending-picker-sec' },
+                              h('input', {
+                                type: 'text',
+                                className: 'dtb-pending-picker-input',
+                                placeholder: '输入新工作区文件夹名…',
+                                value: dp.newWsName || '',
+                                onChange: function (e) {
+                                  var nv = e.target.value
+                                  setJarvisDraftPicker(function (prev) { return Object.assign({}, prev, { newWsName: nv, error: '' }) })
+                                }
+                              }),
+                              draftPreviewPath
+                                ? h('div', { className: 'dtb-pending-picker-hint' }, '路径：' + draftPreviewPath)
+                                : h('div', { className: 'dtb-pending-picker-hint' }, '尚未设置中枢根目录，请先在上方选择一个父工作区'))
+                          : null),
+                      h('div', { className: 'dtb-pending-picker-sec' },
+                        h('div', { className: 'dtb-pending-picker-row' },
+                          h('span', { className: 'dtb-pending-picker-lbl' }, '2. 目标会话'),
+                          dp.wsMode === 'pick' && draftCurWs
+                            ? h('span', { className: 'dtb-pending-picker-badge' }, '已有 ' + draftWsSessions.length + ' 个')
+                            : null),
+                        dp.wsMode === 'new'
+                          ? h('div', { className: 'dtb-pending-picker-hint' }, '新建工作区后将自动创建新会话')
+                          : !draftCurWs
+                            ? h('div', { className: 'dtb-pending-picker-hint' }, '请先在上方选择一个工作区，这里会直接列出它的已有会话')
+                            : h('div', { className: 'dtb-pending-picker-sec' },
+                                draftWsSessions.length > 5
+                                  ? h('div', { className: 'dtb-pending-searchwrap' },
+                                      h('span', { 'aria-hidden': 'true' }, '⌕'),
+                                      h('input', {
+                                        type: 'text',
+                                        className: 'dtb-pending-search',
+                                        placeholder: '筛选该工作区的已有会话…',
+                                        'aria-label': '筛选已有会话',
+                                        value: dp.sessQuery || '',
+                                        onChange: function (e) {
+                                          var sv = e.target.value
+                                          setJarvisDraftPicker(function (prev) { return Object.assign({}, prev, { sessQuery: sv }) })
+                                        }
+                                      }),
+                                      dp.sessQuery
+                                        ? h('button', {
+                                            type: 'button',
+                                            className: 'dtb-pending-search-clear',
+                                            title: '清空筛选',
+                                            onClick: function () { setJarvisDraftPicker(function (prev) { return Object.assign({}, prev, { sessQuery: '' }) }) }
+                                          }, '×')
+                                        : null)
+                                  : null,
+                                h('div', { className: 'dtb-pending-sesslist', role: 'menu', 'aria-label': '选择目标会话' },
+                                  h('div', {
+                                    key: 'jdp-sess-new',
+                                    role: 'menuitemradio',
+                                    'aria-checked': dp.sessionMode === 'new' ? 'true' : 'false',
+                                    className: 'dtb-pending-row new-sess' + (dp.sessionMode === 'new' ? ' on' : ''),
+                                    onClick: function () {
+                                      setJarvisDraftPicker(function (prev) {
+                                        return Object.assign({}, prev, { sessionMode: 'new', targetSessionId: '', targetSessionTitle: '', error: '' })
+                                      })
+                                    }
+                                  },
+                                    h('span', { className: 'dtb-pending-row-lead', 'aria-hidden': 'true' }, '＋'),
+                                    h('span', { className: 'dtb-pending-row-main' },
+                                      h('span', { className: 'dtb-pending-row-title' }, '新建会话')),
+                                    dp.sessionMode === 'new' ? h('span', { className: 'dtb-pending-row-check', 'aria-hidden': 'true' }, '✓') : null),
+                                  draftVisibleSessions.length
+                                    ? draftVisibleSessions.map(function (s) {
+                                        var isOn = dp.sessionMode === 'pick' && s.sessionId === dp.targetSessionId
+                                        return h('div', {
+                                          key: 'jdp-sess-' + s.sessionId,
+                                          role: 'menuitemradio',
+                                          'aria-checked': isOn ? 'true' : 'false',
+                                          className: 'dtb-pending-row' + (isOn ? ' on' : ''),
+                                          title: s.title,
+                                          onClick: function () {
+                                            setJarvisDraftPicker(function (prev) {
+                                              return Object.assign({}, prev, {
+                                                sessionMode: 'pick',
+                                                targetSessionId: s.sessionId,
+                                                targetSessionTitle: s.title || s.sessionId,
+                                                error: ''
+                                              })
+                                            })
+                                          }
+                                        },
+                                          h('span', { className: 'dtb-pending-row-main' },
+                                            h('span', { className: 'dtb-pending-row-title' }, s.title)),
+                                          isOn ? h('span', { className: 'dtb-pending-row-check', 'aria-hidden': 'true' }, '✓') : null)
+                                      })
+                                    : h('div', { className: 'dtb-pending-empty' }, draftSessQuery ? '没有匹配的已有会话' : '该工作区暂无已有会话')))),
+                      dp.error ? h('div', { className: 'dtb-pending-picker-err' }, dp.error) : null,
+                      h('div', { className: 'dtb-pending-picker-foot' },
+                        h('span', { className: 'dtb-pending-picker-summary', title: draftBtnLabel }, '→ ' + draftBtnLabel),
+                        h('div', { className: 'dtb-pending-picker-btns' },
+                          h('button', {
+                            type: 'button',
+                            className: 'dtb-jv-chat-chip',
+                            onClick: function () {
+                              setJarvisDraftPicker(function (prev) { return Object.assign({}, prev, { open: false, error: '' }) })
+                            }
+                          }, '收起选择'))))
+                  : null,
+                h('textarea', {
+                  className: 'dtb-jv-chat-draft-prompt',
+                  value: String(draft.prompt || ''),
+                  placeholder: '发给执行 Agent 的具体任务要求…',
+                  onChange: function (e) {
+                    var nextP = e.target.value
+                    setJarvisChatDraft(function (prev) { return prev ? Object.assign({}, prev, { prompt: nextP }) : prev })
+                  }
+                }),
+                h('div', { className: 'dtb-jv-chat-draft-actions' },
+                  h('button', {
+                    type: 'button',
+                    className: 'dtb-ingress-send',
+                    disabled: !draftCanDispatch,
+                    onClick: function () { dispatchJarvisDraft(draft) }
+                  }, draftActionLabel)))
+            : null
+        )
+      }
+
       function renderBrainComposer() {
         var ingressFiles = pendingFor('ingress')
-        return h('div', { className: 'dtb-ingress dtb-brain-composer', role: 'region', 'aria-label': '中枢输入', onPointerDown: stopEvent, onWheel: stopEvent, onDoubleClick: stopEvent },
+        var busyNow = ingressBusy
+        return h('div', { className: 'dtb-ingress dtb-brain-composer', role: 'region', 'aria-label': '中枢直投输入', onPointerDown: stopEvent, onWheel: stopEvent, onDoubleClick: stopEvent },
           ingressFiles.length
-            ? h('div', { className: 'dtb-ingress-files' }, renderPendingFiles('ingress', ingressBusy))
+            ? h('div', { className: 'dtb-ingress-files' }, renderPendingFiles('ingress', busyNow))
             : null,
           h('div', { className: 'dtb-ingress-row' },
             h('textarea', {
               ref: ingressTextareaRef,
               className: 'dtb-ingress-input',
               rows: 1,
-              placeholder: '一句话说需求，Enter 提交，Ctrl+Enter 换行；图片/文件直接粘贴，工作区由中枢判定',
+              placeholder: '一句话说需求，Enter 直投落卡，Ctrl+Enter 换行；图片/文件直接粘贴，工作区由中枢判定',
               value: ingressText,
-              disabled: ingressBusy,
+              disabled: busyNow,
               onChange: function (event) { setIngressText(event.target.value) },
               onPaste: function (event) {
                 var payload = clipboardPayload(event)
@@ -26547,30 +28765,74 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
                 event.preventDefault()
                 submitIngress('')
               },
-              'aria-label': '一句话需求'
-            }),
-            renderVoiceMicButton({
-              target: 'ingress',
-              disabled: ingressBusy,
-              textareaRef: ingressTextareaRef,
-              applyTranscript: function (recognized, selStart, selEnd, setCursor) {
-                setIngressText(function (prev) {
-                  var inserted = voiceInsertAtCursor(prev, recognized, selStart, selEnd)
-                  if (setCursor) setCursor(inserted.cursor)
-                  return inserted.text
-                })
-              }
+              'aria-label': '一句话直投需求'
             }),
             h('button', {
               className: 'dtb-ingress-send',
-              disabled: ingressBusy || (!ingressText.trim() && !ingressFiles.length),
+              disabled: busyNow || (!ingressText.trim() && !ingressFiles.length),
               onClick: function () { submitIngress('') }
-            }, ingressBusy ? '提交中…' : '提交')
+            }, busyNow ? '提交中…' : '直投')
           ),
           h('div', { className: 'dtb-ingress-model' },
-            h('span', { className: 'dtb-composer-label' }, '中枢'),
-            ingressModelSelect(),
-            ingressEffortSelect(),
+            h('span', { className: 'dtb-composer-label' }, '中枢直投'),
+            h('select', {
+              className: 'dtb-src-select',
+              value: sharedExecPrefs.execMode === 'acp' ? 'acp' : 'native',
+              disabled: sourcesBusy || ingressModelBusy,
+              title: '执行模式（与聊天派单卡、微信落卡确认共用偏好）',
+              'aria-label': '执行模式',
+              onChange: function (event) {
+                var nextIsAcp = event.target.value === 'acp'
+                var nextAg = nextIsAcp ? (sharedExecPrefs.acpAgent || defaultAcpAgentId || (Array.isArray(acpAgents) && acpAgents[0] && acpAgents[0].id) || '') : sharedExecPrefs.acpAgent
+                updateSharedExecPrefs({ execMode: nextIsAcp ? 'acp' : 'native', acpAgent: nextAg })
+              }
+            },
+              h('option', { value: 'native' }, 'DSH 原生'),
+              h('option', { value: 'acp' }, 'ACP / NTR')),
+            sharedExecPrefs.execMode === 'acp'
+              ? (function () {
+                  var rAgentId = sharedExecPrefs.acpAgent || defaultAcpAgentId || (Array.isArray(acpAgents) && acpAgents[0] && acpAgents[0].id) || ''
+                  var rModels = acpModelChoices(rAgentId)
+                  var rEfforts = acpEffortChoices(rAgentId, sharedExecPrefs.acpModel || '')
+                  return [
+                    h('select', {
+                      key: 'route-acp-agent',
+                      className: 'dtb-src-select',
+                      value: rAgentId,
+                      disabled: sourcesBusy,
+                      title: 'ACP Agent',
+                      'aria-label': 'ACP Agent',
+                      onChange: function (e) { updateSharedExecPrefs({ execMode: 'acp', acpAgent: e.target.value, acpModel: '', acpEffort: '' }) }
+                    }, (Array.isArray(acpAgents) && acpAgents.length ? acpAgents : [{ id: rAgentId || 'agy', title: rAgentId || 'ACP' }]).map(function (ag) {
+                      return h('option', { key: ag.id, value: ag.id }, ag.title || ag.id)
+                    })),
+                    h('select', {
+                      key: 'route-acp-model',
+                      className: 'dtb-src-select',
+                      value: String(sharedExecPrefs.acpModel || ''),
+                      disabled: sourcesBusy,
+                      title: 'ACP 模型',
+                      'aria-label': 'ACP 模型',
+                      onChange: function (e) { updateSharedExecPrefs({ execMode: 'acp', acpAgent: rAgentId, acpModel: e.target.value, acpEffort: '' }) }
+                    }, [h('option', { key: '__r_acp_m_def__', value: '' }, '模型·默认')].concat(rModels.map(function (m) {
+                      return h('option', { key: m.id, value: m.id }, m.name || m.id)
+                    }))),
+                    rEfforts.length
+                      ? h('select', {
+                          key: 'route-acp-effort',
+                          className: 'dtb-src-select',
+                          value: String(sharedExecPrefs.acpEffort || ''),
+                          disabled: sourcesBusy,
+                          title: 'ACP 推理强度',
+                          'aria-label': 'ACP 推理强度',
+                          onChange: function (e) { updateSharedExecPrefs({ execMode: 'acp', acpAgent: rAgentId, acpModel: String(sharedExecPrefs.acpModel || ''), acpEffort: e.target.value }) }
+                        }, [h('option', { key: '__r_acp_e_def__', value: '' }, '强度·默认')].concat(rEfforts.map(function (ef) {
+                          return h('option', { key: ef.id, value: ef.id }, ef.name || ef.id)
+                        })))
+                      : null
+                  ]
+                })()
+              : [ingressModelSelect(), ingressEffortSelect()],
             h('span', { className: 'dtb-spacer' }),
             h('button', { className: 'dtb-toggle', disabled: creatingWs, onClick: createWorkspaceFromDisk }, creatingWs ? '创建中…' : '新建工作区'),
             h('button', { className: 'dtb-toggle', title: '渠道准入、回执、待确认与归口历史', onClick: function () { setBrainSourcesPanel(true); loadSources(); loadIngressSources(); loadForwardState(); loadMsgHubState(); syncIgnoredSources(brainWsIgnored); syncWorkspaceSources(brainWsSources) } }, '来源'),
@@ -26633,7 +28895,7 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
             onContextMenu: o.onContextMenu,
             onKeyDown: o.onKeyDown
           }, h('title', {}, collapsed ? '中枢 · 全部工作区已收起（点一下展开）' : '中枢 · 双击收起全部工作区（右键打开显示开关）')),
-          skinRadial ? renderBrainCrystal(x, y, 54 * scale, brainTheme === 'frost' ? '#8ed6ff' : brainTheme === 'sakura' ? '#f3a6be' : brainTheme === 'abyss' ? '#f04452' : brainTheme === 'divine' ? '#e7cf9b' : '#258ed0', o.sphereId || 'dtb-planet3d-core', { core: true, running: running, divine: brainTheme === 'divine', abyss: brainTheme === 'abyss', sakura: brainTheme === 'sakura', frost: brainTheme === 'frost' })
+          skinRadial ? renderBrainCrystal(x, y, 54 * scale, brainTheme === 'violet' ? '#e879f9' : brainTheme === 'frost' ? '#8ed6ff' : brainTheme === 'sakura' ? '#f3a6be' : brainTheme === 'abyss' ? '#f04452' : brainTheme === 'divine' ? '#e7cf9b' : '#258ed0', o.sphereId || 'dtb-planet3d-core', { core: true, running: running, divine: brainTheme === 'divine', abyss: brainTheme === 'abyss', sakura: brainTheme === 'sakura', frost: brainTheme === 'frost', violet: brainTheme === 'violet' })
             : null,
           o.neural ? h('g', { className: 'dtb-neural-core-orbit' + (running ? ' run' : ''), pointerEvents: 'none', 'aria-hidden': true },
             h('ellipse', { cx: x, cy: y, rx: 88 * scale, ry: 50 * scale, transform: 'rotate(-42 ' + x + ' ' + y + ')', className: 'dtb-neural-core-trajectory' }),
@@ -26857,7 +29119,7 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
           if (!focus.enabled) return ''
           return (sessionId ? focus.sessions[sessionId] : focus.workspaces[workspaceId]) ? ' focus-path' : ' focus-muted'
         }
-        var colorOf = brainTheme === 'frost' ? frostBrainColors(layout) : brainTheme === 'sakura' ? sakuraBrainColors(layout) : brainTheme === 'abyss' ? abyssBrainColors(layout) : brainTheme === 'divine' ? divineBrainColors(layout) : fusion ? fusionBrainColors(layout) : neural ? neuralBrainColors(layout) : brainWorkspaceColors(layout)
+        var colorOf = brainTheme === 'violet' ? violetBrainColors(layout) : brainTheme === 'frost' ? frostBrainColors(layout) : brainTheme === 'sakura' ? sakuraBrainColors(layout) : brainTheme === 'abyss' ? abyssBrainColors(layout) : brainTheme === 'divine' ? divineBrainColors(layout) : fusion ? fusionBrainColors(layout) : neural ? neuralBrainColors(layout) : brainWorkspaceColors(layout)
         var beams = []
         if (neural) {
           edges = []
@@ -26875,7 +29137,7 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
             var gradientId = 'dtb-neural-axon-' + index
             edges.push(h('g', { key: 'neural-edge-' + node.id, className: 'dtb-neural-bundle' + (neuralActive[node.id] ? '' : ' idle') + focusClass(node.id), 'data-workspace-route': node.id, style: { color: color }, pointerEvents: 'none' },
               h('defs', {}, h('linearGradient', { id: gradientId, gradientUnits: 'userSpaceOnUse', x1: start.x, y1: start.y, x2: target.x, y2: target.y },
-                h('stop', { offset: '0%', stopColor: parent ? color : (brainTheme === 'frost' ? '#bce8ff' : brainTheme === 'sakura' ? '#ffc4d8' : brainTheme === 'abyss' ? '#ff6a78' : brainTheme === 'divine' ? '#f5dfb0' : '#76bfff'), stopOpacity: .45 }), h('stop', { offset: '20%', stopColor: color, stopOpacity: .75 }), h('stop', { offset: '72%', stopColor: color, stopOpacity: .75 }), h('stop', { offset: '100%', stopColor: brainTheme === 'frost' ? '#f0f9ff' : brainTheme === 'sakura' ? '#fff0f5' : brainTheme === 'abyss' ? '#d8b4fe' : brainTheme === 'divine' ? '#fff7e2' : '#e8ffff', stopOpacity: .9 }))),
+                h('stop', { offset: '0%', stopColor: parent ? color : (brainTheme === 'violet' ? '#f472b6' : brainTheme === 'frost' ? '#bce8ff' : brainTheme === 'sakura' ? '#ffc4d8' : brainTheme === 'abyss' ? '#ff6a78' : brainTheme === 'divine' ? '#f5dfb0' : '#76bfff'), stopOpacity: .45 }), h('stop', { offset: '20%', stopColor: color, stopOpacity: .75 }), h('stop', { offset: '72%', stopColor: color, stopOpacity: .75 }), h('stop', { offset: '100%', stopColor: brainTheme === 'violet' ? '#fdf4ff' : brainTheme === 'frost' ? '#f0f9ff' : brainTheme === 'sakura' ? '#fff0f5' : brainTheme === 'abyss' ? '#d8b4fe' : brainTheme === 'divine' ? '#fff7e2' : '#e8ffff', stopOpacity: .9 }))),
               h('path', { d: axon.body, className: 'dtb-neural-axon-aura' }),
               planet3d ? h('path', { d: d, className: 'dtb-planet3d-link' }) : null,
               h('path', { d: axon.body, className: 'dtb-neural-axon-body', fill: 'url(#' + gradientId + ')', 'data-root-width': axon.rootWidth, 'data-tip-width': axon.tipWidth }),
@@ -27080,7 +29342,7 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
               fusion ? h('circle', { cx: point.x, cy: point.y, r: point.w / 2 + 8 * layout.neuralScale, className: 'dtb-fusion-planet-orbit', pointerEvents: 'none' }) : null,
               fusion ? h('circle', { cx: point.x, cy: point.y, r: point.w / 2, className: 'dtb-neural-pill dtb-fusion-planet' + (workspaceRunning ? ' run' : '') })
                 : h('rect', { x: point.x - point.w / 2, y: point.y - point.h / 2, width: point.w, height: point.h, rx: point.h / 2, className: 'dtb-neural-pill' + (workspaceRunning ? ' run' : '') }),
-              radial3d ? renderBrainCrystal(point.x, point.y, point.w / 2, colorOf[node.id], 'dtb-planet3d-' + nodeIndex, { running: workspaceRunning, selected: active, child: point.level > 1, divine: brainTheme === 'divine', abyss: brainTheme === 'abyss', sakura: brainTheme === 'sakura', frost: brainTheme === 'frost' }) : null,
+              radial3d ? renderBrainCrystal(point.x, point.y, point.w / 2, colorOf[node.id], 'dtb-planet3d-' + nodeIndex, { running: workspaceRunning, selected: active, child: point.level > 1, divine: brainTheme === 'divine', abyss: brainTheme === 'abyss', sakura: brainTheme === 'sakura', frost: brainTheme === 'frost', violet: brainTheme === 'violet' }) : null,
               /* 收起标记：球内、标题上方一个「+」字，球外壁再套一圈虚线。
                * 样式保持第一版的朴素样子——只有虚线圈和一个加号，不加圆底。
                * 位置要在「球顶内壁」与「标题上沿」之间：球半径只有 15~19px，
@@ -27478,14 +29740,49 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
             detailHead('会话详情'),
             h('div', { className: 'dtb-brain-side-titlebar' },
               h('div', { className: 'dtb-brain-side-title', title: pickSessionTitle }, pickSessionTitle),
-              h('button', {
-                className: 'dtb-brain-side-switch' + (brainSessionSwitchOpen ? ' on' : ''),
-                type: 'button',
-                title: '在同一工作区的其他对话之间切换（共 ' + (pickSiblings.length + 1) + ' 个）',
-                'aria-expanded': brainSessionSwitchOpen ? 'true' : 'false',
-                'aria-label': '选择同一工作区的其他对话',
-                onClick: function (event) { stopEvent(event); setBrainSessionSwitchOpen(!brainSessionSwitchOpen) }
-              }, '选择')),
+              h('div', { className: 'dtb-brain-side-actions' },
+                h('button', {
+                  className: 'dtb-brain-side-switch' + (brainSessionSwitchOpen ? ' on' : ''),
+                  type: 'button',
+                  title: '在同一工作区的其他对话之间切换（共 ' + (pickSiblings.length + 1) + ' 个）',
+                  'aria-expanded': brainSessionSwitchOpen ? 'true' : 'false',
+                  'aria-label': '选择同一工作区的其他对话',
+                  onClick: function (event) { stopEvent(event); setBrainSessionSwitchOpen(!brainSessionSwitchOpen) }
+                }, '选择'),
+                h('button', {
+                  className: 'dtb-brain-side-act',
+                  type: 'button',
+                  title: pickSessionWsTitle ? ('在「' + pickSessionWsTitle + '」打开新建任务窗口') : '打开新建任务窗口',
+                  'aria-label': pickSessionWsTitle ? ('在 ' + pickSessionWsTitle + ' 新建会话') : '新建会话',
+                  onClick: function (event) {
+                    stopEvent(event)
+                    setBrainSessionSwitchOpen(false)
+                    var targetWs = pickSessionWs || defaultWorkspaceId()
+                    openBrainNewTask(targetWs, pickSessionWsTitle || wsLabel(targetWs))
+                  }
+                }, '新建会话'),
+                h('button', {
+                  className: 'dtb-brain-side-act',
+                  type: 'button',
+                  title: '修改当前对话标题',
+                  'aria-label': '修改当前对话标题',
+                  onClick: function (event) {
+                    setBrainSessionSwitchOpen(false)
+                    openBrainSessionRename(event, { id: pickSession.id, title: pickSessionTitle, fold: 0 })
+                  }
+                }, '修改标题'),
+                h('button', {
+                  className: 'dtb-brain-side-act danger',
+                  type: 'button',
+                  disabled: brainArchiveBusy === pickSession.id,
+                  title: '归档当前对话（归档前会弹出确认框，可在「归档」中恢复）',
+                  'aria-label': '归档当前对话',
+                  onClick: function (event) {
+                    stopEvent(event)
+                    setBrainSessionSwitchOpen(false)
+                    openBrainSessionArchiveConfirm({ id: pickSession.id, title: pickSessionTitle, running: !!pickSession.running })
+                  }
+                }, '归档'))),
             brainSessionSwitchOpen
               ? h('div', { className: 'dtb-brain-session-pick', role: 'listbox', 'aria-label': '同一工作区的其他对话' },
                   pickSiblings.length
@@ -28002,6 +30299,7 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
           if (!jarvisRunMenu) return null
           var menu = jarvisRunMenu
           return h('div', {
+            ref: bindPointMenuRef(menu.x, menu.y),
             className: 'dtb-menu',
             style: { left: menu.x + 'px', top: menu.y + 'px' },
             onPointerDown: stopEvent,
@@ -28170,6 +30468,7 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
           if (!brainDoneMenu) return null
           var menu = brainDoneMenu
           return h('div', {
+            ref: bindPointMenuRef(menu.x, menu.y),
             className: 'dtb-menu',
             style: { left: menu.x + 'px', top: menu.y + 'px' },
             onPointerDown: stopEvent,
@@ -29040,7 +31339,7 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
                 h('button', { className: 'dtb-brain-tool', title: '顺时针旋转布局 15°', 'aria-label': '顺时针旋转布局', onClick: function () { rotateBrainLayout(15) } }, '↷')) : null,
               h('div', { className: 'dtb-brain-gear-title' }, '外观'),
               h('div', { className: 'dtb-brain-theme-seg', role: 'radiogroup', 'aria-label': '外观主题' },
-                [['divine', '圣光'], ['abyss', '暗黑'], ['sakura', '粉樱'], ['frost', '冰雪']].map(function (item) {
+                [['divine', '圣光'], ['abyss', '暗黑'], ['sakura', '粉樱'], ['frost', '冰雪'], ['violet', '粉紫']].map(function (item) {
                   var on = brainTheme === item[0]
                   return h('button', {
                     key: item[0],
@@ -30659,7 +32958,7 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
                         h('button', {
                           type: 'button',
                           className: 'dtb-jarvis-mini-chip' + (jarvisMiniComposer ? ' on' : ''),
-                          title: '展开 / 收起中枢输入框',
+                          title: '展开 / 收起中枢文字输入框（直投 / 对话）',
                           onClick: function () { setJarvisMiniComposer(!jarvisMiniComposer) }
                         }, jarvisMiniComposer ? '收起输入' : '中枢输入'),
                         brainFocusTrigger ? h('div', { className: 'dtb-jarvis-focus-wrap' }, brainFocusTrigger) : null)
@@ -30672,7 +32971,7 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
                           h('button', {
                             type: 'button',
                             className: 'dtb-jarvis-mini-chip' + (jarvisMiniComposer ? ' on' : ''),
-                            title: '展开 / 收起中枢输入框',
+                            title: '展开 / 收起中枢文字输入框（直投 / 对话）',
                             onClick: function () { setJarvisMiniComposer(!jarvisMiniComposer) }
                           }, jarvisMiniComposer ? '收起输入' : '中枢输入'),
                           brainFocusTrigger ? h('div', { className: 'dtb-jarvis-focus-wrap' }, brainFocusTrigger) : null,
@@ -30681,26 +32980,28 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
                   brainFocusBar,
                   jarvisMiniComposer
                     ? h('div', {
+                        ref: bindSpringPopRef({ y: -8, scale: 0.98 }),
                         className: 'dtb-jarvis-foot dtb-jarvis-composer-host',
                         onPointerDown: stopEvent,
                         onWheel: stopEvent
                       }, renderBrainComposer())
                     : null,
                   h('div', { className: 'dtb-jarvis-body' },
-                    (jarvisSkin === 'divine' || jarvisSkin === 'abyss' || jarvisSkin === 'sakura' || jarvisSkin === 'frost')
+                    (jarvisSkin === 'divine' || jarvisSkin === 'abyss' || jarvisSkin === 'sakura' || jarvisSkin === 'frost' || jarvisSkin === 'violet')
                       ? (function () {
                           var isAb = jarvisSkin === 'abyss'
                           var isSk = jarvisSkin === 'sakura'
                           var isFr = jarvisSkin === 'frost'
-                          var cCore = isFr ? '#e4f6ff' : isSk ? '#ffb8d8' : isAb ? '#ffd6dc' : '#fffdf4'
-                          var cMid = isFr ? '#88d2ff' : isSk ? '#ff6ea8' : isAb ? '#f04452' : '#f3ddb0'
-                          var cOuter = isFr ? '#3c8ec4' : isSk ? '#ba3472' : isAb ? '#8b1a2a' : '#c9a664'
-                          var cRing = isFr ? '136,214,255' : isSk ? '255,114,170' : isAb ? '240,68,82' : '231,207,155'
-                          var cHi = isFr ? '196,238,255' : isSk ? '255,156,198' : isAb ? '255,134,146' : '255,244,212'
-                          var cStar = isFr ? 'rgba(208,242,255,0.95)' : isSk ? 'rgba(255,162,202,0.95)' : isAb ? 'rgba(255,152,162,0.92)' : 'rgba(255,249,232,0.88)'
-                          var cTxt = isFr ? 'rgba(196,236,255,0.94)' : isSk ? 'rgba(255,156,198,0.94)' : isAb ? 'rgba(252,208,214,0.84)' : 'rgba(248,236,204,0.84)'
+                          var isVi = jarvisSkin === 'violet'
+                          var cCore = isVi ? '#fff0fc' : isFr ? '#e4f6ff' : isSk ? '#ffb8d8' : isAb ? '#ffd6dc' : '#fffdf4'
+                          var cMid = isVi ? '#e879f9' : isFr ? '#88d2ff' : isSk ? '#ff6ea8' : isAb ? '#f04452' : '#f3ddb0'
+                          var cOuter = isVi ? '#9333ea' : isFr ? '#3c8ec4' : isSk ? '#ba3472' : isAb ? '#8b1a2a' : '#c9a664'
+                          var cRing = isVi ? '232,121,249' : isFr ? '136,214,255' : isSk ? '255,114,170' : isAb ? '240,68,82' : '231,207,155'
+                          var cHi = isVi ? '251,207,232' : isFr ? '196,238,255' : isSk ? '255,156,198' : isAb ? '255,134,146' : '255,244,212'
+                          var cStar = isVi ? 'rgba(252,216,255,0.96)' : isFr ? 'rgba(208,242,255,0.95)' : isSk ? 'rgba(255,162,202,0.95)' : isAb ? 'rgba(255,152,162,0.92)' : 'rgba(255,249,232,0.88)'
+                          var cTxt = isVi ? 'rgba(248,200,252,0.94)' : isFr ? 'rgba(196,236,255,0.94)' : isSk ? 'rgba(255,156,198,0.94)' : isAb ? 'rgba(252,208,214,0.84)' : 'rgba(248,236,204,0.84)'
                           return h('div', { className: 'dtb-jarvis-divine-ornaments' },
-                            /* 右下角星盘罗盘（圣光=香槟金 / 暗黑=深渊赤红 / 粉樱=玫瑰樱粉 / 冰雪=浅蓝白极寒霜晶）· 点击恢复默认视角 */
+                            /* 右下角星盘罗盘（圣光=香槟金 / 暗黑=深渊赤红 / 粉樱=玫瑰樱粉 / 冰雪=浅蓝白极寒霜晶 / 粉紫=霓虹粉紫星穹）· 点击恢复默认视角 */
                             h('button', {
                               type: 'button',
                               className: 'dtb-jv-divine-compass',
@@ -30734,7 +33035,7 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
                               h('line', { x1: '48', y1: '48', x2: '172', y2: '172', stroke: 'rgba(' + cRing + ',0.24)', strokeWidth: '0.7' }),
                               h('line', { x1: '172', y1: '48', x2: '48', y2: '172', stroke: 'rgba(' + cRing + ',0.24)', strokeWidth: '0.7' }),
                               h('path', { d: 'M110 72 L113.5 106.5 L148 110 L113.5 113.5 L110 148 L106.5 113.5 L72 110 L106.5 106.5 Z', fill: cStar }),
-                              h('circle', { cx: '110', cy: '110', r: '5', fill: isFr ? '#ebf9ff' : isSk ? '#ffc6e0' : isAb ? '#ffe4e8' : '#fffdf6' }),
+                              h('circle', { cx: '110', cy: '110', r: '5', fill: isVi ? '#fff0fc' : isFr ? '#ebf9ff' : isSk ? '#ffc6e0' : isAb ? '#ffe4e8' : '#fffdf6' }),
                               h('text', { x: '110', y: '13', textAnchor: 'middle', fill: cTxt, fontSize: '10', fontFamily: '"JetBrains Mono",monospace', letterSpacing: '1' }, 'N'),
                               h('text', { x: '110', y: '215', textAnchor: 'middle', fill: cTxt, fontSize: '10', fontFamily: '"JetBrains Mono",monospace', opacity: '0.85' }, 'S'),
                               h('text', { x: '9', y: '114', textAnchor: 'middle', fill: cTxt, fontSize: '10', fontFamily: '"JetBrains Mono",monospace', opacity: '0.85' }, 'W'),
@@ -30838,8 +33139,8 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
                             onClick: function () { setBrainGearOpen(false) }
                           }, '\u00D7')),
                         h('div', { className: 'dtb-jarvis-set-sec' }, '配色主题'),
-                        h('div', { className: 'dtb-jarvis-set-seg cols4', role: 'group', 'aria-label': '贾维斯配色主题' },
-                          [['divine', '圣光'], ['abyss', '暗黑'], ['sakura', '粉樱'], ['frost', '冰雪']].map(function (tk) {
+                        h('div', { className: 'dtb-jarvis-set-seg cols5', role: 'group', 'aria-label': '贾维斯配色主题' },
+                          [['divine', '圣光'], ['abyss', '暗黑'], ['sakura', '粉樱'], ['frost', '冰雪'], ['violet', '粉紫']].map(function (tk) {
                             return h('button', {
                               key: 'jvsp-' + tk[0],
                               type: 'button',
@@ -30912,68 +33213,6 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
                                 checked: jarvisPrefs.syncBackdropPad !== false,
                                 onChange: function (e) { updateJarvisPrefs({ syncBackdropPad: !!e.target.checked }) }
                               }))
-                          : null,
-                        h('div', { className: 'dtb-jarvis-set-sep' }),
-                        h('div', { className: 'dtb-jarvis-set-sec' }, 'TTS 播报（空闲时播报）'),
-                        jarvisTtsNotify._hostOk === false
-                          ? h('div', {
-                              style: {
-                                fontSize: '11px',
-                                lineHeight: 1.45,
-                                padding: '6px 8px',
-                                borderRadius: '7px',
-                                border: '1px solid rgba(251,191,36,.48)',
-                                background: 'rgba(120,53,15,.26)',
-                                color: '#fde68a'
-                              }
-                            }, '语音播报功能依赖配套 TTS 插件，待作者上传 TTS 插件后即可安装并开启。')
-                          : null,
-                        h('label', { className: 'dtb-jarvis-set-toggle', style: jarvisTtsNotify._hostOk === false ? { opacity: 0.72 } : undefined },
-                          h('span', {}, '启用语音播报'),
-                          h('input', {
-                            type: 'checkbox',
-                            checked: jarvisTtsNotify._hostOk === false ? false : !!jarvisTtsNotify.enabled,
-                            onChange: function (e) { updateJarvisTtsNotify({ enabled: !!e.target.checked }) }
-                          })),
-                        h('div', { style: { opacity: (jarvisTtsNotify._hostOk !== false && jarvisTtsNotify.enabled) ? 1 : 0.45, display: 'flex', flexDirection: 'column', gap: '4px' } },
-                          h('label', { className: 'dtb-jarvis-set-toggle' },
-                            h('span', {}, '任务开始运行时播报'),
-                            h('input', {
-                              type: 'checkbox',
-                              checked: jarvisTtsNotify.taskStart !== false,
-                              onChange: function (e) { updateJarvisTtsNotify({ taskStart: !!e.target.checked }) }
-                            })),
-                          h('label', { className: 'dtb-jarvis-set-toggle' },
-                            h('span', {}, '任务完成/结果时播报'),
-                            h('input', {
-                              type: 'checkbox',
-                              checked: jarvisTtsNotify.taskDone !== false,
-                              onChange: function (e) { updateJarvisTtsNotify({ taskDone: !!e.target.checked }) }
-                            })),
-                          h('label', { className: 'dtb-jarvis-set-toggle' },
-                            h('span', {}, '播报结果摘要'),
-                            h('input', {
-                              type: 'checkbox',
-                              checked: jarvisTtsNotify.taskSummary !== false,
-                              onChange: function (e) { updateJarvisTtsNotify({ taskSummary: !!e.target.checked }) }
-                            })),
-                          h('label', { className: 'dtb-jarvis-set-toggle' },
-                            h('span', {}, '新的落卡确认时播报'),
-                            h('input', {
-                              type: 'checkbox',
-                              checked: jarvisTtsNotify.pendingConfirm !== false,
-                              onChange: function (e) { updateJarvisTtsNotify({ pendingConfirm: !!e.target.checked }) }
-                            })),
-                          h('label', { className: 'dtb-jarvis-set-toggle' },
-                            h('span', {}, '审批请求时播报'),
-                            h('input', {
-                              type: 'checkbox',
-                              checked: jarvisTtsNotify.approval !== false,
-                              onChange: function (e) { updateJarvisTtsNotify({ approval: !!e.target.checked }) }
-                            }))),
-                        jarvisTtsNotify._hostOk !== false
-                          ? h('div', { style: { fontSize: '10px', opacity: 0.68, lineHeight: 1.4 } },
-                              '修改会同步保存至 TTS 插件；若当前页未立即生效，刷新页面即可')
                           : null,
                         h('div', { className: 'dtb-jarvis-set-sep' }),
                         h('div', { className: 'dtb-jarvis-set-actions' },
@@ -31078,7 +33317,7 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
           h('button', {
             className: 'dtb-brain-tool theme on' + (brainThemeOpen ? ' open' : '') + ' ' + brainTheme,
             type: 'button',
-            title: '主题设置（当前：' + (brainTheme === 'abyss' ? '暗黑' : brainTheme === 'sakura' ? '粉樱' : brainTheme === 'frost' ? '冰雪' : '圣光') + '）· 点击打开外观与透明度设置',
+            title: '主题设置（当前：' + (brainTheme === 'abyss' ? '暗黑' : brainTheme === 'sakura' ? '粉樱' : brainTheme === 'frost' ? '冰雪' : brainTheme === 'violet' ? '粉紫' : '圣光') + '）· 点击打开外观与透明度设置',
             'aria-label': '主题设置',
             'aria-expanded': brainThemeOpen ? 'true' : 'false',
             'aria-haspopup': 'dialog',
@@ -31111,7 +33350,12 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
                       h('path', { d: 'M10 2.4v15.2M3.4 6.2l13.2 7.6M16.6 6.2L3.4 13.8', strokeWidth: '1.35' }),
                       h('path', { d: 'M8.2 4.3L10 6l1.8-1.7M8.2 15.7L10 14l1.8 1.7M4.5 8.8l2-.5-.5-2M15.5 11.2l-2 .5.5 2', strokeWidth: '1.1' }),
                       h('circle', { cx: '10', cy: '10', r: '1.8', fill: 'currentColor', stroke: 'none' }))
-                  : h('svg', { viewBox: '0 0 20 20', 'aria-hidden': 'true' },
+                  : brainTheme === 'violet'
+                    ? h('svg', { viewBox: '0 0 20 20', 'aria-hidden': 'true' },
+                        h('polygon', { points: '10,2.2 16.4,6.4 16.4,13.6 10,17.8 3.6,13.6 3.6,6.4', fill: 'currentColor', fillOpacity: '0.22', strokeWidth: '1.3' }),
+                        h('path', { d: 'M10 2.2L10 17.8M3.6 6.4L10 10L16.4 6.4M3.6 13.6L10 10L16.4 13.6', strokeWidth: '1.0', opacity: '0.72' }),
+                        h('circle', { cx: '10', cy: '10', r: '1.8', fill: 'currentColor', stroke: 'none' }))
+                    : h('svg', { viewBox: '0 0 20 20', 'aria-hidden': 'true' },
                       h('path', { d: 'M10 2.2L11.8 8.2L17.8 10L11.8 11.8L10 17.8L8.2 11.8L2.2 10L8.2 8.2Z', fill: 'currentColor', fillOpacity: '0.24' }),
                       h('circle', { cx: '10', cy: '10', r: '1.8', fill: 'currentColor', stroke: 'none' })))
         )
@@ -31141,7 +33385,7 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
             }, '\u00D7')),
           h('div', { className: 'dtb-themepanel-sec' }, '外观主题'),
           h('div', { className: 'dtb-brain-theme-seg', role: 'radiogroup', 'aria-label': '外观主题' },
-            [['divine', '圣光'], ['abyss', '暗黑'], ['sakura', '粉樱'], ['frost', '冰雪']].map(function (item) {
+            [['divine', '圣光'], ['abyss', '暗黑'], ['sakura', '粉樱'], ['frost', '冰雪'], ['violet', '粉紫']].map(function (item) {
               var on = brainTheme === item[0]
               return h('button', {
                 key: item[0],
@@ -31452,6 +33696,7 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
           renderSessionMoveConfirm(),
           renderChildWorkspaceCreate(),
           renderBrainWorkspaceArchiveConfirm(),
+          renderBrainSessionArchiveConfirm(),
           renderBrainWorkspaceDeleteConfirm(),
           renderBrainRename()
         )
@@ -34602,7 +36847,7 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
           console.error('[dsh-my-taskboard] 侧栏会话树注册失败', error)
         }
 
-        /* DSH 设置页（settings.section）：提供「中枢工作台」设置页，配置中枢根工作目录、最外圈开关与内置记忆插件启停。 */
+        /* DSH 设置页（settings.section）：提供「Agent Cockpit」设置页，配置中枢根工作目录、最外圈开关与内置记忆插件启停。 */
         function CockpitSettingsTab() {
           var _stRoot = useState('')
           var rootVal = _stRoot[0], setRootVal = _stRoot[1]
@@ -34774,7 +37019,7 @@ var _accAll = useState(false), acceptAllBusy = _accAll[0], setAcceptAllBusy = _a
         try {
           ctx.slots.inject('settings.section', function () {
             return ctx.slots.register(
-              { name: 'settings.section', id: 'dsh-agent-cockpit', order: 35, label: function () { return '中枢工作台' } },
+              { name: 'settings.section', id: 'dsh-agent-cockpit', order: 35, label: function () { return 'Agent Cockpit' } },
               CockpitSettingsTab
             )
           })

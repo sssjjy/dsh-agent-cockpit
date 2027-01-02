@@ -398,3 +398,93 @@ test('技能绑定契约：工作区有序绑定、祖先继承、全局兜底�
   db.close()
   fs.rmSync(base, { recursive: true, force: true })
 })
+
+test('微信待确认落卡：confirm 支持透传 ACP 执行器（交前端延后启动）与 DSH 原生模型/强度', async () => {
+  const db = openHubDb()
+  const hostLaunched = []
+  const handler = createHttpHandler({
+    db,
+    logger: { warn() {} },
+    now: () => 9000,
+    launchTask: async ({ taskId }) => {
+      hostLaunched.push(taskId)
+      return { ok: true, sessionId: `sess-${taskId}` }
+    }
+  })
+
+  const project = await call(handler, 'POST', `${API_PREFIX}/projects`, {
+    workspaceId: 'w-wx',
+    rootPath: 'C:\\fake\\wx-proj',
+    title: '微信测试项目'
+  })
+  assert.equal(project.status, 201)
+  const projectId = project.json.projectId
+
+  // 1) ACP 执行器：写进 card_meta 且不触发 Host 原生 launchTask（返回 deferred 交由前端 launchCard 绑定 /acp）
+  const ing1 = await call(handler, 'POST', `${API_PREFIX}/ingress`, {
+    source: 'wechat',
+    sender: '张三',
+    text: '帮我重构这个模块'
+  })
+  assert.equal(ing1.status, 202)
+  const p1 = ing1.json.pending.id
+  const conf1 = await call(handler, 'POST', `${API_PREFIX}/ingress/pending/${p1}/confirm`, {
+    projectId,
+    mode: 'acp',
+    acpAgent: 'agy',
+    acpModel: 'gemini-3-pro',
+    acpEffort: 'high'
+  })
+  assert.equal(conf1.status, 200)
+  assert.equal(conf1.json.ok, true)
+  assert.equal(conf1.json.launch.deferred, true, 'ACP 卡应由前端延后启动，避免宿主原生抢占')
+  assert.equal(hostLaunched.length, 0)
+  const meta1 = JSON.parse(conf1.json.task.cardMeta || '{}')
+  assert.equal(meta1.mode, 'acp')
+  assert.equal(meta1.acpAgent, 'agy')
+  assert.equal(meta1.acpModel, 'gemini-3-pro')
+  assert.equal(meta1.acpEffort, 'high')
+
+  // 2) DSH 原生模型与推理强度：写入 card_meta 并由 Host 立即启动
+  const ing2 = await call(handler, 'POST', `${API_PREFIX}/ingress`, {
+    source: 'wechat',
+    sender: '李四',
+    text: '帮我检查接口超时日志'
+  })
+  assert.equal(ing2.status, 202)
+  const p2 = ing2.json.pending.id
+  const conf2 = await call(handler, 'POST', `${API_PREFIX}/ingress/pending/${p2}/confirm`, {
+    projectId,
+    mode: 'native',
+    modelProvider: 'deepseek',
+    modelId: 'deepseek-reasoner',
+    modelEffort: 'high'
+  })
+  assert.equal(conf2.status, 200)
+  assert.equal(conf2.json.ok, true)
+  assert.equal(conf2.json.launch.ok, true)
+  assert.equal(hostLaunched.length, 1)
+  const meta2 = JSON.parse(conf2.json.task.cardMeta || '{}')
+  assert.equal(meta2.modelProvider, 'deepseek')
+  assert.equal(meta2.modelId, 'deepseek-reasoner')
+  assert.equal(meta2.modelEffort, 'high')
+
+  // 3) 中枢直投（POST /ingress）同样透传 ACP 执行器参数
+  const ing3 = await call(handler, 'POST', `${API_PREFIX}/ingress`, {
+    source: 'direct',
+    projectId,
+    text: '中枢直投用 ACP 执行重构',
+    mode: 'acp',
+    acpAgent: 'codex',
+    acpModel: 'gpt-5-codex',
+    acpEffort: 'high'
+  })
+  assert.equal(ing3.status, 201)
+  const meta3 = JSON.parse(ing3.json.task.cardMeta || '{}')
+  assert.equal(meta3.mode, 'acp')
+  assert.equal(meta3.acpAgent, 'codex')
+  assert.equal(meta3.acpModel, 'gpt-5-codex')
+  assert.equal(meta3.acpEffort, 'high')
+
+  db.close()
+})

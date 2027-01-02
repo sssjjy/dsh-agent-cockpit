@@ -12,6 +12,8 @@ import { Readable } from 'node:stream'
 import { flushDue } from './lib/coalesce.js'
 import { openHubDb, readMetaNumber } from './lib/db.js'
 import { createHttpHandler, API_PREFIX } from './lib/http.js'
+import { maybeRunScheduledBiliCruise } from './lib/bili-social-tools.js'
+import { resolveJarvisRoute } from './lib/jarvis-chat.js'
 import { ingestRequirement, interpretPendingInstruction, quickPendingCommand, resolvePending, supersedeLatestPending } from './lib/ingress.js'
 import { attributeWithModel } from './lib/attribution.js'
 import { deliverRequirement } from './lib/delivery.js'
@@ -1485,6 +1487,8 @@ export function apply(ctx, rawConfig = {}) {
       let meta = {}
       try { meta = JSON.parse(row.card_meta || '{}') || {} } catch { meta = {} }
       if (Number(meta.launchedAt) > 0 || meta.launchError) continue
+      /* ACP 卡须由看板前端 launchCard 调 /acp session/chat-bind，避免宿主原生启动抢占。 */
+      if (String(meta.mode || '').trim().toLowerCase() === 'acp') continue
       autoLaunchInFlight.add(row.task_id)
       try {
         const launched = await launchTask({ db, ctx, ledger, taskId: row.task_id, logger, workspaces: workspaceManager })
@@ -1543,9 +1547,16 @@ export function apply(ctx, rawConfig = {}) {
   }, COALESCE_TICK_MS)
   if (typeof coalesceTimer.unref === 'function') coalesceTimer.unref()
 
+  /* B 站定时巡航调度器：每 60 秒检查一次时间窗、间隔与总开关，到点自动刷流/互动并写巡航日志。 */
+  const biliCruiseTimer = setInterval(() => {
+    maybeRunScheduledBiliCruise({ db, ctx, resolveRoute: resolveJarvisRoute, logger }).catch(() => {})
+  }, 60_000)
+  if (typeof biliCruiseTimer.unref === 'function') biliCruiseTimer.unref()
+
   const cleanupAll = () => {
     if (globalThis[SUPER_HUB_HTTP_KEY] === localHttp) delete globalThis[SUPER_HUB_HTTP_KEY]
     clearInterval(coalesceTimer)
+    try { clearInterval(biliCruiseTimer) } catch {}
     try { clearInterval(pendingTimer) } catch {}
     try { clearInterval(suggestTimer) } catch {}
     try { clearInterval(fullAccessTimer) } catch {}
